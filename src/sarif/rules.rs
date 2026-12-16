@@ -292,6 +292,14 @@ pub fn get_canonical_rules() -> Vec<ReportingDescriptor> {
             SarifLevel::Warning,
             "https://locus.dev/docs/invariants/locus032",
         ),
+        rule(
+            "LOCUS033",
+            "UnsafeBlock",
+            "Rust `unsafe` block or unsafe item bypasses memory safety guarantees.",
+            "Avoid `unsafe` blocks, `unsafe fn`, `unsafe impl`, or `unsafe extern`; use safe Rust abstractions or isolate and audit FFI boundaries explicitly.",
+            SarifLevel::Error,
+            "https://locus.dev/docs/invariants/locus033",
+        ),
     ]
 }
 
@@ -357,6 +365,7 @@ pub fn rule_id_for_violation(kind: &ViolationKind) -> &'static str {
         ViolationKind::HardcodedKeyEntropy => "LOCUS030",
         ViolationKind::UncheckedArithmeticOverflow => "LOCUS031",
         ViolationKind::AtomicStateMutation => "LOCUS032",
+        ViolationKind::UnsafeBlock => "LOCUS033",
     }
 }
 

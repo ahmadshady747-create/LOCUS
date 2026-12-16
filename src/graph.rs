@@ -530,10 +530,54 @@ impl SymbolGraph {
     }
 
     fn find_py_closing_boundary(content: &str, start: usize) -> usize {
-        let slice = &content[start..];
+        let safe_start = if content.is_char_boundary(start) {
+            start
+        } else {
+            let mut s = start.min(content.len());
+            while s > 0 && !content.is_char_boundary(s) {
+                s -= 1;
+            }
+            s
+        };
+        let slice = &content[safe_start..];
         let mut lines = slice.split('\n');
         let first_line = lines.next().unwrap_or("");
         let indent = first_line.chars().take_while(|c| *c == ' ' || *c == '\t').count();
+
+        // Track multiline signature header (e.g. `def foo(\n    a: int,\n) -> None:`)
+        // so we do not prematurely terminate before the signature's closing `:`.
+        let mut sig_depth: i32 = 0;
+        let mut sig_closed = false;
+        let scan_sig_line = |l: &str, depth: &mut i32, closed: &mut bool| {
+            let mut in_str = false;
+            let mut quote = '\0';
+            let mut prev = '\0';
+            for ch in l.chars() {
+                if !in_str && ch == '#' {
+                    break;
+                }
+                if (ch == '"' || ch == '\'') && prev != '\\' {
+                    if in_str && ch == quote {
+                        in_str = false;
+                    } else if !in_str {
+                        in_str = true;
+                        quote = ch;
+                    }
+                } else if !in_str {
+                    match ch {
+                        '(' | '[' | '{' => *depth += 1,
+                        ')' | ']' | '}' => *depth = (*depth - 1).max(0),
+                        ':' if *depth == 0 => {
+                            *closed = true;
+                            break;
+                        }
+                        _ => {}
+                    }
+                }
+                prev = ch;
+            }
+        };
+        scan_sig_line(first_line, &mut sig_depth, &mut sig_closed);
 
         let mut current_offset = first_line.len() + 1;
         let mut in_multiline_str = false;
@@ -542,6 +586,12 @@ impl SymbolGraph {
         for line in lines {
             let line_clean = line.trim_end_matches('\r');
             let trimmed = line_clean.trim();
+
+            if !sig_closed {
+                scan_sig_line(line_clean, &mut sig_depth, &mut sig_closed);
+                current_offset += line.len() + 1;
+                continue;
+            }
 
             if in_multiline_str {
                 if trimmed.contains(str_quote) {
@@ -570,7 +620,7 @@ impl SymbolGraph {
 
             let line_indent = line_clean.chars().take_while(|c| *c == ' ' || *c == '\t').count();
             if line_indent <= indent {
-                let boundary = start + current_offset;
+                let boundary = safe_start + current_offset;
                 return boundary.min(content.len());
             }
             current_offset += line.len() + 1;

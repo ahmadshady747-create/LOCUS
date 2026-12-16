@@ -423,6 +423,7 @@ impl UniversalCstDriver for TypeScriptCstDriver {
                     ViolationKind::HardcodedKeyEntropy => 29,
                     ViolationKind::UncheckedArithmeticOverflow => 30,
                     ViolationKind::AtomicStateMutation => 31,
+                    ViolationKind::UnsafeBlock => 32,
                 };
                 bitset.set_violation(bit);
             }

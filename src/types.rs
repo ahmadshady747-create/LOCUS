@@ -146,7 +146,7 @@ pub struct ArchitecturalHealth {
 // ---------------------------------------------------------------------------
 
 /// A specific class of safety violation detected by `AstGuard`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ViolationKind {
     // --- Core & Extended Rules (0..19) ---
     /// Rule 2: Division by variable without a non-zero guard (e.g. `x / y` without `y != 0`).
@@ -215,6 +215,51 @@ pub enum ViolationKind {
     UncheckedArithmeticOverflow,
     /// Rule 31: Direct non-functional state mutations in high-concurrency state containers.
     AtomicStateMutation,
+    /// Rule 32: Rust `unsafe` block, `unsafe fn`, `unsafe impl`, `unsafe trait`, or `unsafe extern`.
+    UnsafeBlock,
+}
+
+impl ViolationKind {
+    /// Parses a rule name (display string or Rust variant name, case-insensitive) into a `ViolationKind`.
+    pub fn from_str_name(name: &str) -> Option<Self> {
+        let norm = name.trim().to_ascii_uppercase().replace('-', "_");
+        match norm.as_str() {
+            "DIV_BY_ZERO" | "DIVISIONBYZERO" | "DIVISION_BY_ZERO" => Some(Self::DivisionByZero),
+            "ARRAY_OOB" | "ARRAYOUTOFBOUNDS" | "ARRAY_OUT_OF_BOUNDS" => Some(Self::ArrayOutOfBounds),
+            "UNSAFE_UNWRAP" | "UNSAFEUNWRAP" => Some(Self::UnsafeUnwrap),
+            "ASYNC_MUTEX_DEADLOCK" | "ASYNCMUTEXACROSSAWAIT" => Some(Self::AsyncMutexAcrossAwait),
+            "REDOS_PATTERN" | "REDOSPATTERN" => Some(Self::ReDoSPattern),
+            "NULL_DEREF" | "NULLDEREFERENCE" => Some(Self::NullDereference),
+            "UNBALANCED_DELIMITERS" | "UNBALANCEDDELIMITERS" => Some(Self::UnbalancedDelimiters),
+            "JSX_TAG_MISMATCH" | "JSXTAGMISMATCH" => Some(Self::JsxTagMismatch),
+            "CONDITIONAL_HOOK_CALL" | "CONDITIONALHOOKCALL" => Some(Self::ConditionalHookCall),
+            "CLIENT_SECRET_LEAK" | "CLIENTSECRETLEAK" => Some(Self::ClientSecretLeak),
+            "UNSAFE_INNER_HTML" | "UNSAFEINNERHTML" => Some(Self::UnsafeInnerHtml),
+            "SQL_INJECTION" | "SQLINJECTION" => Some(Self::SqlInjection),
+            "FLOATING_PROMISE" | "FLOATINGPROMISE" => Some(Self::FloatingPromise),
+            "REACT_STATE_RACE" | "REACTSTATERACE" => Some(Self::ReactStateRace),
+            "LISTENER_LEAK" | "LISTENERLEAK" => Some(Self::ListenerLeak),
+            "INSECURE_RANDOMNESS" | "INSECURERANDOMNESS" => Some(Self::InsecureRandomness),
+            "PATH_TRAVERSAL" | "PATHTRAVERSAL" => Some(Self::PathTraversal),
+            "UNBOUNDED_REGEX" | "UNBOUNDEDREGEX" => Some(Self::UnboundedRegex),
+            "DYNAMIC_CODE_EVAL" | "DYNAMICCODEEVAL" => Some(Self::DynamicCodeEval),
+            "UNTYPED_UNION_ACCESS" | "UNTYPEDUNIONACCESS" => Some(Self::UntypedUnionAccess),
+            "CIRCULAR_MEM_LEAK" | "CIRCULARMEMLEAK" => Some(Self::CircularMemLeak),
+            "ASYNC_CANCELLATION_SAFETY" | "ASYNCCANCELLATIONSAFETY" => Some(Self::AsyncCancellationSafety),
+            "CONSTANT_TIME_CRYPTO" | "CONSTANTTIMECRYPTO" => Some(Self::ConstantTimeCrypto),
+            "EXHAUSTIVE_ENUM_NARROWING" | "EXHAUSTIVEENUMNARROWING" => Some(Self::ExhaustiveEnumNarrowing),
+            "RESOURCE_DESCRIPTOR_LEAK" | "RESOURCEDESCRIPTORLEAK" => Some(Self::ResourceDescriptorLeak),
+            "SSRF_UNSAFE_FETCH" | "SSRFUNSAFEFETCH" => Some(Self::SsrfUnsafeFetch),
+            "UNBOUNDED_CHANNEL_DEADLOCK" | "UNBOUNDEDCHANNELDEADLOCK" => Some(Self::UnboundedChannelDeadlock),
+            "PROTOTYPE_POLLUTION" | "PROTOTYPEPOLLUTION" => Some(Self::PrototypePollution),
+            "CORS_WILDCARD_CREDENTIALS" | "CORSWILDCARDCREDENTIALS" => Some(Self::CorsWildcardCredentials),
+            "HARDCODED_KEY_ENTROPY" | "HARDCODEDKEYENTROPY" => Some(Self::HardcodedKeyEntropy),
+            "UNCHECKED_ARITHMETIC_OVERFLOW" | "UNCHECKEDARITHMETICOVERFLOW" => Some(Self::UncheckedArithmeticOverflow),
+            "ATOMIC_STATE_MUTATION" | "ATOMICSTATEMUTATION" => Some(Self::AtomicStateMutation),
+            "UNSAFE_BLOCK" | "UNSAFEBLOCK" | "UNSAFE" => Some(Self::UnsafeBlock),
+            _ => None,
+        }
+    }
 }
 
 impl std::fmt::Display for ViolationKind {
@@ -252,6 +297,7 @@ impl std::fmt::Display for ViolationKind {
             ViolationKind::HardcodedKeyEntropy => "HARDCODED_KEY_ENTROPY",
             ViolationKind::UncheckedArithmeticOverflow => "UNCHECKED_ARITHMETIC_OVERFLOW",
             ViolationKind::AtomicStateMutation => "ATOMIC_STATE_MUTATION",
+            ViolationKind::UnsafeBlock => "UNSAFE_BLOCK",
         };
         write!(f, "{}", s)
     }

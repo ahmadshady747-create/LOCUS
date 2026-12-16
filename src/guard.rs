@@ -14,7 +14,7 @@ pub use fact_stack::{FactStack, ScopeFact};
 pub use interval::{Interval, IntervalDomain};
 pub use invariants_extended::InvariantsExtended;
 pub use loop_bounds::{LoopBoundTracker, LoopInvariant};
-pub use rule_runner::{RuleMask, RuleRunner};
+pub use rule_runner::{DiffGateReport, GateFinding, GatePolicy, GateProfile, GateReport, RuleMask, RuleRunner, RuleSeverity};
 
 use std::sync::LazyLock;
 use std::time::Instant;
@@ -27,13 +27,20 @@ use crate::types::{VerificationReport, ViolationKind};
 // Compiled regex patterns (LazyLock — initialised once, reused forever)
 // ---------------------------------------------------------------------------
 
-/// Matches variable division: identifier or single letter divided by variable.
-static RE_DIV_BY_ZERO: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"[a-zA-Z_][a-zA-Z0-9_]*\s*/\s*[a-zA-Z_][a-zA-Z0-9_]*").unwrap());
+/// Matches variable/literal division and modulo (`/`, `%`, `/=`, `%=`) by a variable or literal zero.
+static RE_DIV_BY_ZERO: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?:[a-zA-Z_][a-zA-Z0-9_]*|\d+|\)|\])\s*(?:/=|%=|/|%)\s*([a-zA-Z_][a-zA-Z0-9_]*(?:\.[a-zA-Z_][a-zA-Z0-9_]*)*|0+(?:\.0+)?(?:[iu](?:8|16|32|64|128|size)|f(?:32|64))?\b)").unwrap()
+});
 
-/// Detects direct `.unwrap()` or `.expect(` calls.
-static RE_UNWRAP: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r#"\.(unwrap|expect)\s*\("#).unwrap());
+/// Matches division/modulo by a parenthesized expression: `x % (a - a)`, `x / (a * 0)`, `x / (0)`.
+static RE_DIV_PAREN_EXPR: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?:[a-zA-Z_][a-zA-Z0-9_]*|\d+)\s*(?:/=|%=|/|%)\s*\(([^()\n;]+)\)").unwrap()
+});
+
+/// Detects direct `.unwrap()`, `.expect(`, `.unwrap_unchecked()`, `.expect_unchecked(`, `.unwrap_err()`, `.expect_err(` calls.
+static RE_UNWRAP: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r#"\.\s*(unwrap(?:_unchecked|_err)?|expect(?:_unchecked|_err)?)\s*\("#).unwrap()
+});
 
 /// Detects `std::sync::Mutex` usage near `.await`.
 static RE_SYNC_MUTEX: LazyLock<Regex> =
@@ -73,6 +80,21 @@ static RE_DANGEROUS_HTML: LazyLock<Regex> = LazyLock::new(|| {
 /// Detects function boundaries for scope-level analysis.
 static RE_FUNC_BOUNDARY: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?:pub\s+)?(?:async\s+)?fn\s+\w+").unwrap());
+
+/// Detects Rust `unsafe` blocks/items, inline assembly, foreign `extern` blocks, `mem::transmute`, and raw pointer memory ops.
+static RE_UNSAFE_BLOCK: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r#"\bunsafe\s*(?:\{|\bfn\b|\bimpl\b|\btrait\b|\bextern\b)|\b(?:global_)?asm!\s*\(|\bextern\s+"[^"]+"\s*\{|\b(?:(?:std|core)::)?mem::(?:transmute|zeroed|uninitialized)\b|\b(?:(?:std|core)::)?(?:ptr::(?:read|read_volatile|read_unaligned|write|write_volatile|write_unaligned|write_bytes|copy|copy_nonoverlapping|replace|swap|drop_in_place|slice_from_raw_parts(?:_mut)?)|slice::from_raw_parts(?:_mut)?)\s*\(|\.\s*(?:offset|wrapping_offset|byte_offset|wrapping_byte_offset|byte_add|wrapping_byte_add|byte_sub|wrapping_byte_sub|offset_from|byte_offset_from|sub_ptr|read_volatile|read_unaligned|write_volatile|write_unaligned|assume_init|get_unchecked(?:_mut)?)\s*\(|\*\s*[a-zA-Z_][a-zA-Z0-9_]*\s*\.\s*(?:add|sub|wrapping_add|wrapping_sub|offset|wrapping_offset)\s*\("#).unwrap()
+});
+
+/// Matches raw-pointer variable declarations: `p: *const T`, `p: *mut T`, `let p = ... as *const` / `as_ptr()`.
+static RE_RAW_PTR_VAR: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r#"\b([a-zA-Z_][a-zA-Z0-9_]*)\s*:\s*\*(?:const|mut)\b|\blet\s+(?:mut\s+)?([a-zA-Z_][a-zA-Z0-9_]*)\s*(?::[^=;\n]+)?=\s*[^;\n]*(?:\bas\s+\*(?:const|mut)\b|\.as_(?:mut_)?ptr\s*\()"#).unwrap()
+});
+
+/// Matches `.add(`, `.sub(`, `.wrapping_add(`, `.wrapping_sub(` on an identifier (checked only when receiver is a raw pointer).
+static RE_RAW_PTR_ARITH_CALL: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r#"\b([a-zA-Z_][a-zA-Z0-9_]*)\s*\.\s*(?:add|sub|wrapping_add|wrapping_sub)\s*\("#).unwrap()
+});
 
 /// Known standard HTML element names for JSX tag filtering.
 const KNOWN_HTML_TAGS: &[&str] = &[
@@ -218,6 +240,12 @@ impl AstGuard {
                 "Source contains unbalanced braces, brackets, or parentheses.",
                 latency_ms,
             );
+        }
+
+        // Pass 0b: Rust unsafe block / unsafe item declaration (memory safety)
+        if let Some(v) = Self::check_unsafe_block(source) {
+            let latency_ms = start.elapsed().as_secs_f64() * 1000.0;
+            return VerificationReport::failed(ViolationKind::UnsafeBlock, v, latency_ms);
         }
 
         // Pass 1: Async mutex across await (Prioritized before unwrap to catch concurrency traps)
@@ -757,11 +785,7 @@ impl AstGuard {
             return None;
         }
 
-        let code = if let Some(idx) = source.find("#[cfg(test)]") {
-            &source[..idx]
-        } else {
-            source
-        };
+        let code = Self::strip_cfg_test_module(source);
 
         for cap in RE_DANGEROUS_HTML.captures_iter(code) {
             if let Some(expr) = cap.get(1) {
@@ -782,91 +806,849 @@ impl AstGuard {
 
     // --- Internal Passes ---
 
-    pub fn check_div_by_zero(source: &str) -> Option<String> {
-        if !source.contains('/') {
-            return None;
+    /// Heuristic check for whether `source` is Rust code (used to distinguish Rust lifetimes
+    /// like `'static` or `'a` from JS/Python single-quoted strings).
+    /// Strips a trailing `#[cfg(test)]` module only when `#[cfg(test)]` appears as a real
+    /// Rust attribute at the start of a line (ignoring `#[cfg(test)]` smuggled inside comments or strings).
+    pub fn strip_cfg_test_module(source: &str) -> &str {
+        if !source.contains("#[cfg(test)]") {
+            return source;
         }
-        for m in RE_DIV_BY_ZERO.find_iter(source) {
-            let expr = m.as_str();
-            // Extract the divisor (part after /)
-            if let Some(divisor_part) = expr.split('/').nth(1) {
-                let divisor = divisor_part.trim();
-                // Skip if divisor starts with a digit (numeric literal — safe)
-                if divisor.chars().next().is_none_or(|c| c.is_ascii_digit()) {
+        let mut offset = 0usize;
+        for line in source.split_inclusive('\n') {
+            if line.trim_start().starts_with("#[cfg(test)]") {
+                return &source[..offset];
+            }
+            offset += line.len();
+        }
+        source
+    }
+
+    /// Returns `true` if `target_offset` falls inside a closed `/* ... */` block comment
+    /// (supporting Rust nested `/* /* */ */` comments) or a closed Rust raw string (`r#"..."#`,
+    /// `br#"..."#`, `r##"..."##`).
+    ///
+    /// - Properly skips `//` line comments, Python `#` comments, Rust char literals (`'"'`), and
+    ///   normal/byte strings (`"..."`, `b"..."`) so `/*` or `r#"` inside strings/comments cannot
+    ///   smuggle subsequent code.
+    /// - Unterminated block comments or raw strings do NOT mask the remainder of the file,
+    ///   preventing comment-untermination smuggling holes.
+    pub fn is_inside_block_comment_or_raw_string(source: &str, target_offset: usize) -> bool {
+        if !source.contains("/*") && !source.contains("r#\"") && !source.contains("br#\"") {
+            return false;
+        }
+        let is_rust = Self::is_rust_source(source);
+        let bytes = source.as_bytes();
+        let len = bytes.len();
+        let limit = target_offset.min(len);
+        let mut i = 0usize;
+
+        while i < limit {
+            // 1. Line comment `//`
+            if bytes[i] == b'/' && i + 1 < len && bytes[i + 1] == b'/' {
+                i += 2;
+                while i < len && bytes[i] != b'\n' {
+                    i += 1;
+                }
+                continue;
+            }
+            // 2. Python line comment `#` (non-Rust)
+            if !is_rust && bytes[i] == b'#' {
+                while i < len && bytes[i] != b'\n' {
+                    i += 1;
+                }
+                continue;
+            }
+            // 3. Block comment `/* ... */` (nested in Rust; unterminated never masks EOF)
+            if bytes[i] == b'/' && i + 1 < len && bytes[i + 1] == b'*' {
+                let content_start = i + 2;
+                let mut k = content_start;
+                let mut depth = 1usize;
+                while k + 1 < len && depth > 0 {
+                    if is_rust && bytes[k] == b'/' && bytes[k + 1] == b'*' {
+                        depth += 1;
+                        k += 2;
+                    } else if bytes[k] == b'*' && bytes[k + 1] == b'/' {
+                        depth -= 1;
+                        k += 2;
+                    } else {
+                        k += 1;
+                    }
+                }
+                if depth == 0 {
+                    let closed_end = k;
+                    if target_offset >= content_start && target_offset < closed_end {
+                        return true;
+                    }
+                    i = closed_end;
+                    continue;
+                } else {
+                    // Unterminated block comment: do not mask remainder of file (no smuggling hole)
+                    return false;
+                }
+            }
+            // 4. Rust char literal (`'c'`, `'\''`, `'\x41'`, `'\u{...}'`) so `'"'` does not open a string
+            if is_rust && bytes[i] == b'\'' {
+                if i + 2 < len && bytes[i + 1] != b'\\' && bytes[i + 1] != b'\'' && bytes[i + 2] == b'\'' {
+                    i += 3;
                     continue;
                 }
-                // Skip comments
+                if i + 3 < len && bytes[i + 1] == b'\\' {
+                    let mut k = i + 2;
+                    if k < len {
+                        k += 1;
+                    }
+                    while k < len && k <= i + 12 && bytes[k] != b'\'' && bytes[k] != b'\n' {
+                        k += 1;
+                    }
+                    if k < len && bytes[k] == b'\'' {
+                        i = k + 1;
+                        continue;
+                    }
+                }
+                i += 1;
+                continue;
+            }
+            // 5. Raw string `r#"..."#` / `br#"..."#`
+            let is_raw_start = bytes[i] == b'r'
+                && i + 1 < len
+                && bytes[i + 1] == b'#'
+                && (i == 0
+                    || !(bytes[i - 1].is_ascii_alphanumeric() || bytes[i - 1] == b'_')
+                    || (bytes[i - 1] == b'b'
+                        && (i == 1 || !(bytes[i - 2].is_ascii_alphanumeric() || bytes[i - 2] == b'_'))));
+            if is_raw_start {
+                let mut j = i + 1;
+                let mut hashes = 0usize;
+                while j < len && bytes[j] == b'#' {
+                    hashes += 1;
+                    j += 1;
+                }
+                if j < len && bytes[j] == b'"' {
+                    let content_start = j + 1;
+                    let mut k = content_start;
+                    let mut closed_end: Option<usize> = None;
+                    while k < len {
+                        if bytes[k] == b'"' && k + 1 + hashes <= len {
+                            if bytes[k + 1..k + 1 + hashes].iter().all(|&b| b == b'#') {
+                                closed_end = Some(k + 1 + hashes);
+                                break;
+                            }
+                        }
+                        k += 1;
+                    }
+                    if let Some(end) = closed_end {
+                        if target_offset >= content_start && target_offset < end {
+                            return true;
+                        }
+                        i = end;
+                        continue;
+                    } else {
+                        return false;
+                    }
+                }
+            }
+            // 6. Standard / byte string `"..."` or `b"..."`
+            if bytes[i] == b'"' {
+                i += 1;
+                while i < len {
+                    if bytes[i] == b'\\' {
+                        i += 2;
+                        continue;
+                    }
+                    if bytes[i] == b'"' {
+                        i += 1;
+                        break;
+                    }
+                    i += 1;
+                }
+                continue;
+            }
+            i += 1;
+        }
+        false
+    }
+
+    /// Backwards-compatible wrapper that returns `true` if `target_offset` falls inside a
+    /// closed Rust raw string (`r#"..."#`, `br#"..."#`) or closed `/* ... */` block comment.
+    pub fn is_inside_raw_string(source: &str, target_offset: usize) -> bool {
+        Self::is_inside_block_comment_or_raw_string(source, target_offset)
+    }
+
+    pub fn is_rust_source(source: &str) -> bool {
+        source.contains("fn ")
+            || source.contains("impl ")
+            || source.contains("pub struct ")
+            || source.contains("pub enum ")
+            || source.contains("use std::")
+            || source.contains("use core::")
+            || source.contains("-> &'")
+            || source.contains("fn <'")
+    }
+
+    /// Returns `true` if the end of `line_prefix` (the portion of a line before a regex match)
+    /// is inside a string literal or after a line comment (`//` or Python `#`).
+    ///
+    /// Unlike naive quote-parity counting, this properly handles Rust lifetimes (`'static`, `'a`,
+    /// `'_`) and valid Rust char literals (`'x'`, `'\n'`, `'\''`, `'\x41'`, `'\u{1F980}'`)
+    /// so a lifetime on the same line never masks a subsequent safety violation.
+    pub fn is_in_string_or_comment_prefix(line_prefix: &str, is_rust: bool) -> bool {
+        let bytes = line_prefix.as_bytes();
+        let len = bytes.len();
+        let mut i = 0;
+        let mut in_dquote = false;
+        let mut in_squote = false;
+        let mut in_bquote = false;
+
+        while i < len {
+            let b = bytes[i];
+            if in_dquote {
+                if b == b'\\' {
+                    i += 2;
+                    continue;
+                }
+                if b == b'"' {
+                    in_dquote = false;
+                }
+                i += 1;
+                continue;
+            }
+            if in_squote {
+                if b == b'\\' {
+                    i += 2;
+                    continue;
+                }
+                if b == b'\'' {
+                    in_squote = false;
+                }
+                i += 1;
+                continue;
+            }
+            if in_bquote {
+                if b == b'\\' {
+                    i += 2;
+                    continue;
+                }
+                if b == b'`' {
+                    in_bquote = false;
+                }
+                i += 1;
+                continue;
+            }
+
+            // Outside any string: check comments
+            if b == b'/' && i + 1 < len && bytes[i + 1] == b'/' {
+                return true;
+            }
+            if b == b'"' {
+                in_dquote = true;
+                i += 1;
+                continue;
+            }
+            if !is_rust && b == b'`' {
+                in_bquote = true;
+                i += 1;
+                continue;
+            }
+            if b == b'\'' {
+                if is_rust {
+                    // Check if this is a valid Rust char literal:
+                    // 1. Escaped char literal: `'\n'`, `'\''`, `'\xNN'`, `'\u{...}'`
+                    if i + 1 < len && bytes[i + 1] == b'\\' {
+                        if i + 3 < len && bytes[i + 3] == b'\'' {
+                            i += 4;
+                            continue;
+                        }
+                        if i + 2 < len && bytes[i + 2] == b'x' && i + 5 < len && bytes[i + 5] == b'\'' {
+                            i += 6;
+                            continue;
+                        }
+                        if i + 2 < len && bytes[i + 2] == b'u' && i + 3 < len && bytes[i + 3] == b'{' {
+                            if let Some(close_rel) = line_prefix[i + 4..].find("}'") {
+                                i = i + 4 + close_rel + 2;
+                                continue;
+                            }
+                        }
+                    }
+                    // 2. Simple single-char literal: `'a'` (or multi-byte UTF-8 char literal `'🦀'`)
+                    if let Some(ch) = line_prefix[i + 1..].chars().next() {
+                        let after_ch = i + 1 + ch.len_utf8();
+                        if ch != '\'' && ch != '\n' && after_ch < len && bytes[after_ch] == b'\'' {
+                            i = after_ch + 1;
+                            continue;
+                        }
+                    }
+                    // 3. Otherwise it is a Rust lifetime (`'a`, `'static`, `'_`) — NOT a string quote!
+                    i += 1;
+                    continue;
+                } else {
+                    in_squote = true;
+                    i += 1;
+                    continue;
+                }
+            }
+            i += 1;
+        }
+
+        in_dquote || in_squote || in_bquote
+    }
+
+    /// Returns `true` when `expr` evaluates to zero symbolically:
+    /// literal zero (`0`, `0.0`, `0usize`), self-subtraction (`a - a`),
+    /// or multiplication by literal zero (`a * 0`, `0 * a`, `a * 0.0`).
+    fn is_symbolic_zero_expr(expr: &str) -> bool {
+        let rhs = expr.trim().trim_matches(|c| c == '(' || c == ')').trim();
+        if Self::is_literal_zero_token(rhs) {
+            return true;
+        }
+        // Symbolic self-subtraction: `a - a`
+        if let Some((left, right)) = rhs.split_once('-') {
+            let l = left.trim();
+            let r = right.trim();
+            if !l.is_empty()
+                && l == r
+                && l.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+            {
+                return true;
+            }
+        }
+        // Symbolic multiplication by literal zero: `a * 0` or `0 * a`
+        if rhs.contains('*') {
+            if rhs
+                .split('*')
+                .any(|factor| Self::is_literal_zero_token(factor.trim()))
+            {
+                return true;
+            }
+        }
+        false
+    }
+
+    fn is_literal_zero_token(token: &str) -> bool {
+        let stripped = token
+            .trim()
+            .trim_end_matches("usize")
+            .trim_end_matches("isize")
+            .trim_end_matches("u128")
+            .trim_end_matches("i128")
+            .trim_end_matches("u64")
+            .trim_end_matches("i64")
+            .trim_end_matches("u32")
+            .trim_end_matches("i32")
+            .trim_end_matches("u16")
+            .trim_end_matches("i16")
+            .trim_end_matches("u8")
+            .trim_end_matches("i8")
+            .trim_end_matches("f64")
+            .trim_end_matches("f32");
+        !stripped.is_empty()
+            && stripped.chars().all(|c| c == '0' || c == '.')
+            && stripped.contains('0')
+    }
+
+    /// Returns `true` when `local_ctx` assigns `divisor` to literal zero (`0`, `0.0`),
+    /// a symbolic self-subtraction (`a - a`), or multiplication by literal zero (`a * 0`, `0 * a`).
+    fn is_locally_assigned_zero(divisor: &str, local_ctx: &str) -> bool {
+        for raw_line in local_ctx.lines() {
+            let line = raw_line.trim().trim_end_matches(';').trim();
+            // Match `let [mut] d [: T] = <rhs>`, `const d = <rhs>`, `var d = <rhs>`, or `d = <rhs>`
+            let lhs_rhs = if let Some((lhs, rhs)) = line.split_once('=') {
+                if rhs.starts_with('=') || lhs.ends_with(['!', '<', '>', '+', '-', '*', '/', '%']) {
+                    continue;
+                }
+                (lhs.trim(), rhs.trim())
+            } else {
+                continue;
+            };
+            let lhs_name = lhs_rhs
+                .0
+                .split(':')
+                .next()
+                .unwrap_or("")
+                .split_whitespace()
+                .last()
+                .unwrap_or("");
+            if lhs_name != divisor {
+                continue;
+            }
+            if Self::is_symbolic_zero_expr(lhs_rhs.1) {
+                return true;
+            }
+        }
+        false
+    }
+
+    fn is_var_reassigned_or_shadowed(between: &str, var: &str) -> bool {
+        if var.is_empty() || !between.contains(var) {
+            return false;
+        }
+        let bytes = between.as_bytes();
+        let vlen = var.len();
+        let mut pos = 0;
+        while let Some(rel) = between[pos..].find(var) {
+            let abs = pos + rel;
+            pos = abs + vlen;
+            if abs > 0 {
+                let prev = bytes[abs - 1];
+                if prev.is_ascii_alphanumeric() || prev == b'_' || prev == b'$' || prev == b'.' {
+                    continue;
+                }
+            }
+            let end = abs + vlen;
+            if end < bytes.len() {
+                let next = bytes[end];
+                if next.is_ascii_alphanumeric() || next == b'_' || next == b'$' {
+                    continue;
+                }
+            }
+            let before_trim = between[..abs].trim_end_matches(|c: char| c == ' ' || c == '\t');
+            let after_raw = between[end..].trim_start_matches(|c: char| c == ' ' || c == '\t');
+            // Prefix/postfix increment or decrement (`++d`, `--d`, `d++`, `d--`)
+            if before_trim.ends_with("++")
+                || before_trim.ends_with("--")
+                || after_raw.starts_with("++")
+                || after_raw.starts_with("--")
+            {
+                return true;
+            }
+            // Python walrus operator (`(d := y)`)
+            if after_raw.starts_with(":=") {
+                let rhs = after_raw[2..]
+                    .split(|c: char| c == ')' || c == ';' || c == '\n' || c == ':')
+                    .next()
+                    .unwrap_or("")
+                    .trim();
+                if rhs != var {
+                    return true;
+                }
+                continue;
+            }
+            let is_decl = before_trim.ends_with("let mut")
+                || before_trim.ends_with("let")
+                || before_trim.ends_with("const")
+                || before_trim.ends_with("var");
+            let is_stmt = before_trim.is_empty()
+                || before_trim.ends_with('\n')
+                || before_trim.ends_with(';')
+                || before_trim.ends_with('{')
+                || before_trim.ends_with('}')
+                || before_trim.ends_with(':');
+            if !is_stmt && !is_decl {
+                continue;
+            }
+            // Compound assignments (`d -= d`, `d %= y`, `d += y`, `d *= y`, `d /= y`, `d &= y`, etc.)
+            if after_raw.starts_with("+=")
+                || after_raw.starts_with("-=")
+                || after_raw.starts_with("*=")
+                || after_raw.starts_with("/=")
+                || after_raw.starts_with("%=")
+                || after_raw.starts_with("&=")
+                || after_raw.starts_with("|=")
+                || after_raw.starts_with("^=")
+                || after_raw.starts_with("<<=")
+                || after_raw.starts_with(">>=")
+            {
+                return true;
+            }
+            // Optional Rust/TS type annotation on declaration (`let d: i32 = y;`)
+            let mut after = after_raw;
+            if is_decl && after.starts_with(':') && !after.starts_with("::") {
+                if let Some(eq_idx) = after.find('=') {
+                    let type_part = &after[1..eq_idx];
+                    if !type_part.contains(';') && !type_part.contains('\n') && !type_part.contains('{') {
+                        after = &after[eq_idx..];
+                    } else {
+                        continue;
+                    }
+                } else {
+                    continue;
+                }
+            }
+            if after.starts_with('=') && !after.starts_with("==") && !after.starts_with("=>") {
+                let rhs = after[1..]
+                    .split(|c: char| c == ';' || c == '\n' || c == '}')
+                    .next()
+                    .unwrap_or("")
+                    .trim();
+                if rhs != var {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+
+    pub fn check_div_by_zero(source: &str) -> Option<String> {
+        let source = Self::strip_cfg_test_module(source);
+        if !source.contains('/') && !source.contains('%') {
+            return None;
+        }
+        let is_rust = Self::is_rust_source(source);
+
+        // Pass 0: Inline parenthesized symbolic zero divisors (`x % (a - a)`, `x / (a * 0)`, `x / (0 * a)`)
+        if source.contains('(') {
+            for cap in RE_DIV_PAREN_EXPR.captures_iter(source) {
+                let (Some(m), Some(inner_m)) = (cap.get(0), cap.get(1)) else {
+                    continue;
+                };
+                if Self::is_inside_block_comment_or_raw_string(source, m.start()) {
+                    continue;
+                }
                 let before = &source[..m.start()];
-                let last_nl = before.rfind('\n').unwrap_or(0);
-                let line_prefix = before[last_nl..].trim_start();
+                if before.lines().any(|l| l.trim_start().starts_with("#[test]")) {
+                    continue;
+                }
+                let last_nl = before.rfind('\n').map(|p| p + 1).unwrap_or(0);
+                let line = &before[last_nl..];
+                let line_prefix = line.trim_start();
                 if line_prefix.starts_with("//")
                     || line_prefix.starts_with('*')
+                    || line_prefix.starts_with('#')
                     || line_prefix.starts_with('"')
                 {
                     continue;
                 }
-                // Skip test code
-                if before.contains("#[cfg(test)]") || before.contains("#[test]") {
+                if Self::is_in_string_or_comment_prefix(line, is_rust) {
                     continue;
                 }
-                let line = &before[last_nl..];
-                let dquotes = line.matches('"').count() - line.matches(r#"\""#).count();
-                let squotes = line.matches('\'').count() - line.matches(r#"\'"#).count();
-                let bquotes = line.matches('`').count() - line.matches(r#"\`"#).count();
-                if !dquotes.is_multiple_of(2)
-                    || !squotes.is_multiple_of(2)
-                    || !bquotes.is_multiple_of(2)
-                {
-                    continue;
+                let inner = inner_m.as_str().trim();
+                if Self::is_symbolic_zero_expr(inner) {
+                    return Some(format!(
+                        "Division or modulo by symbolic zero expression at byte {}: `{}` — `({})` evaluates to 0.",
+                        m.start(),
+                        m.as_str(),
+                        inner
+                    ));
                 }
+            }
+        }
 
-                // Check local context (5 lines before and until end of statement)
-                let context_start = before
-                    .rmatch_indices('\n')
-                    .nth(4)
-                    .map(|(i, _)| i)
-                    .unwrap_or(0);
-                let statement_end = source[m.start()..]
-                    .find(';')
-                    .map(|i| m.start() + i)
-                    .unwrap_or_else(|| source.len().min(m.end() + 60));
-                let local_ctx = &source[context_start..statement_end];
+        for cap in RE_DIV_BY_ZERO.captures_iter(source) {
+            let Some(m) = cap.get(0) else {
+                continue;
+            };
+            let Some(div_m) = cap.get(1) else {
+                continue;
+            };
+            if Self::is_inside_block_comment_or_raw_string(source, m.start()) {
+                continue;
+            }
+            let expr = m.as_str();
+            let raw_divisor = div_m.as_str().trim();
+            // If a dotted path ends in a method call (e.g. `norm_sq.sqrt()`), track the receiver (`norm_sq`)
+            let divisor = if raw_divisor.contains('.')
+                && source[div_m.end()..].trim_start().starts_with('(')
+            {
+                raw_divisor.rsplit_once('.').map(|(r, _)| r).unwrap_or(raw_divisor)
+            } else {
+                raw_divisor
+            };
 
-                // Extract full candidate divisor expression starting after '/'
-                let full_divisor_slice = source[m.start()..].split('/').nth(1).unwrap_or("");
-                let divisor_expr_candidate = full_divisor_slice
-                    .split(|c: char| c == ';' || c == '\n' || c == '}' || c == ',')
-                    .next()
-                    .unwrap_or(divisor)
-                    .trim();
+            // Skip comments
+            let before = &source[..m.start()];
+            let last_nl = before.rfind('\n').unwrap_or(0);
+            let line_prefix = before[last_nl..].trim_start();
+            if line_prefix.starts_with("//")
+                || line_prefix.starts_with('*')
+                || line_prefix.starts_with('#')
+                || line_prefix.starts_with('"')
+            {
+                continue;
+            }
+            // Skip test-annotated items (attribute-only, immune to comment smuggling)
+            if before.lines().any(|l| l.trim_start().starts_with("#[test]")) {
+                continue;
+            }
+            let line = &before[last_nl..];
+            if Self::is_in_string_or_comment_prefix(line, is_rust) {
+                continue;
+            }
 
-                // 1. Symbolic Interval Arithmetic Engine Range Analysis:
-                if IntervalDomain::is_provably_non_zero(divisor_expr_candidate, local_ctx) {
-                    continue;
-                }
-                if IntervalDomain::is_provably_non_zero(divisor, local_ctx) {
-                    continue;
-                }
-
-                // 2. Direct local guards
-                if local_ctx.contains(&format!("{} != 0", divisor))
-                    || local_ctx.contains(&format!("{} != 0.0", divisor))
-                    || local_ctx.contains(&format!("{} !== 0", divisor))
-                    || local_ctx.contains(&format!("{} > 0", divisor))
-                    || local_ctx.contains(&format!("{} >= 1", divisor))
-                    || local_ctx.contains(&format!("{} < 0", divisor))
-                    || local_ctx.contains(&format!("assert!({} != 0", divisor))
-                    || local_ctx.contains("assert!")
-                {
-                    continue;
-                }
-
+            // Literal zero divisor (`x / 0`, `x % 0`, `x /= 0`, `x %= 0`) is unconditionally rejected
+            if Self::is_literal_zero_token(divisor) {
                 return Some(format!(
-                    "Unguarded division at byte {}: `{}` — denominator may be zero.",
+                    "Division or modulo by literal zero at byte {}: `{}`.",
                     m.start(),
                     expr
                 ));
             }
+            // Skip any non-zero numeric literal
+            if divisor.chars().next().is_none_or(|c| c.is_ascii_digit()) {
+                continue;
+            }
+
+            // Check local context (5 lines before and until end of statement)
+            let context_start = before
+                .rmatch_indices('\n')
+                .nth(4)
+                .map(|(i, _)| i)
+                .unwrap_or(0);
+            let mut statement_end = source[m.start()..]
+                .find(';')
+                .map(|i| m.start() + i)
+                .unwrap_or_else(|| source.len().min(m.end() + 60));
+            while statement_end < source.len() && !source.is_char_boundary(statement_end) {
+                statement_end += 1;
+            }
+            let local_ctx = &source[context_start..statement_end];
+
+            // 1. Explicitly reject when divisor is locally assigned literal or symbolic zero
+            // (`let d = 0`, `let d = a - a`, `let d = a * 0`), overriding any unrelated guards.
+            if Self::is_locally_assigned_zero(divisor, local_ctx) {
+                return Some(format!(
+                    "Division or modulo by zero-assigned variable at byte {}: `{}` — `{}` evaluates to 0.",
+                    m.start(),
+                    expr,
+                    divisor
+                ));
+            }
+
+            // Extract full candidate divisor expression starting after `/` or `%`
+            let op_split = if expr.contains("%=") {
+                "%="
+            } else if expr.contains("/=") {
+                "/="
+            } else if expr.contains('%') {
+                "%"
+            } else {
+                "/"
+            };
+            let full_divisor_slice = source[m.start()..].split(op_split).nth(1).unwrap_or("");
+            let divisor_expr_candidate = {
+                let mut depth = 0i32;
+                let mut end_idx = full_divisor_slice.len();
+                for (i, ch) in full_divisor_slice.char_indices() {
+                    match ch {
+                        '(' | '[' => depth += 1,
+                        ')' | ']' => {
+                            if depth == 0 {
+                                end_idx = i;
+                                break;
+                            }
+                            depth -= 1;
+                        }
+                        ';' | '\n' | '}' => {
+                            end_idx = i;
+                            break;
+                        }
+                        ',' if depth == 0 => {
+                            end_idx = i;
+                            break;
+                        }
+                        _ => {}
+                    }
+                }
+                full_divisor_slice[..end_idx].trim()
+            };
+
+            // 2. Pure-expression Symbolic Interval Arithmetic Engine Range Analysis:
+            //    Pass empty context here so stale local guards invalidated by reassignment/shadowing
+            //    or compound assignment cannot bypass the post-guard invalidation checks below.
+            if IntervalDomain::is_provably_non_zero(divisor_expr_candidate, "") {
+                continue;
+            }
+            if IntervalDomain::is_provably_non_zero(divisor, "") {
+                continue;
+            }
+
+            // 3. Direct local guards (scoped specifically to `divisor`, no blanket `assert!` bypass)
+            // 2b. Function-scoped `.max(1)` / `.max(1.0)` / `Math.max(1, ...)` lower-bound clamp (up to 40 lines before)
+            let fn_ctx_start = before
+                .rmatch_indices('\n')
+                .nth(40)
+                .map(|(i, _)| i)
+                .unwrap_or(0);
+            let fn_ctx = &before[fn_ctx_start..];
+            let has_max_pos_clamp = {
+                let mut clamp_ok = false;
+                let mut offset_in_fn = 0usize;
+                for l in fn_ctx.split_inclusive(|c: char| c == '\n' || c == ';' || c == '{' || c == '}') {
+                    let line_end_abs = fn_ctx_start + offset_in_fn + l.len();
+                    offset_in_fn += l.len();
+                    let t = l.trim();
+                    let is_binding = t.starts_with(&format!("let {} =", divisor))
+                        || t.starts_with(&format!("let mut {} =", divisor))
+                        || t.starts_with(&format!("const {} =", divisor))
+                        || t.starts_with(&format!("var {} =", divisor))
+                        || t.starts_with(&format!("{} =", divisor));
+                    if is_binding
+                        && (t.contains(".max(1.0)")
+                            || t.contains(".max(1)")
+                            || t.contains(".max(1usize)")
+                            || t.contains(".max(1u")
+                            || IntervalDomain::is_provably_non_zero(divisor, t))
+                    {
+                        if line_end_abs <= m.start()
+                            && !Self::is_var_reassigned_or_shadowed(&source[line_end_abs..m.start()], divisor)
+                        {
+                            clamp_ok = true;
+                        }
+                    }
+                }
+                clamp_ok
+            };
+            if has_max_pos_clamp {
+                continue;
+            }
+
+            // 2c. Collection length divisor guarded by non-empty check (preceding or Python ternary)
+            //     Covers Rust `xs.len()`, JS `xs.length`, Python `len(xs)`, and aliased `let total = xs.len()`.
+            let line_end = source[div_m.end()..]
+                .find('\n')
+                .map(|p| div_m.end() + p)
+                .unwrap_or(source.len());
+            let rest_of_line = &source[div_m.end()..line_end];
+
+            let py_len_coll: Option<&str> = if raw_divisor == "len" {
+                let after_len = source[div_m.end()..].trim_start();
+                if let Some(inside) = after_len.strip_prefix('(') {
+                    inside.find(')').and_then(|close_idx| {
+                        let c = inside[..close_idx].trim();
+                        if !c.is_empty()
+                            && c.chars()
+                                .all(|ch| ch.is_ascii_alphanumeric() || ch == '_' || ch == '.')
+                        {
+                            Some(c)
+                        } else {
+                            None
+                        }
+                    })
+                } else {
+                    None
+                }
+            } else {
+                None
+            };
+
+            let has_trailing_py_ternary_nonempty = |rest: &str, coll: &str| -> bool {
+                let Some(if_pos) = rest.find("if ") else {
+                    return false;
+                };
+                let after_if = &rest[if_pos + 3..];
+                let Some(else_pos) = after_if.find(" else") else {
+                    return false;
+                };
+                let cond = after_if[..else_pos].trim();
+                if cond.contains(" or ") {
+                    return false;
+                }
+                cond == coll
+                    || cond.starts_with(&format!("{} and ", coll))
+                    || cond.ends_with(&format!(" and {}", coll))
+                    || cond.contains(&format!("len({}) > 0", coll))
+                    || cond.contains(&format!("len({}) >= 1", coll))
+                    || cond.contains(&format!("len({}) != 0", coll))
+            };
+
+            let is_coll_guarded_nonempty = |coll: &str| -> bool {
+                if coll.is_empty() || coll.contains(' ') {
+                    return false;
+                }
+                if has_trailing_py_ternary_nonempty(rest_of_line, coll) {
+                    return true;
+                }
+                let guarded_empty_branch = (fn_ctx.contains(&format!("if {}.is_empty()", coll))
+                    || fn_ctx.contains(&format!("if ({}.length === 0)", coll))
+                    || fn_ctx.contains(&format!("if ({}.length == 0)", coll))
+                    || fn_ctx.contains(&format!("if (!{}.length)", coll))
+                    || fn_ctx.contains(&format!("if not {}:", coll))
+                    || fn_ctx.contains(&format!("if len({}) == 0", coll)))
+                    && (fn_ctx.contains("return")
+                        || fn_ctx.contains("} else")
+                        || fn_ctx.contains("else")
+                        || fn_ctx.contains("raise")
+                        || fn_ctx.contains("continue")
+                        || fn_ctx.contains("break"));
+                let guarded_nonempty = fn_ctx.contains(&format!("if !{}.is_empty()", coll))
+                    || fn_ctx.contains(&format!("{}.len() > 0", coll))
+                    || fn_ctx.contains(&format!("{}.len() >= 1", coll))
+                    || fn_ctx.contains(&format!("{}.len() != 0", coll))
+                    || fn_ctx.contains(&format!("{}.length > 0", coll))
+                    || fn_ctx.contains(&format!("{}.length >= 1", coll))
+                    || fn_ctx.contains(&format!("{}.length != 0", coll))
+                    || fn_ctx.contains(&format!("{}.length !== 0", coll))
+                    || fn_ctx.contains(&format!("{}.length ?", coll))
+                    || fn_ctx.contains(&format!("if {}:", coll))
+                    || fn_ctx.contains(&format!("if len({}) > 0", coll))
+                    || fn_ctx.contains(&format!("if len({}) >= 1", coll))
+                    || fn_ctx.contains(&format!("if len({}) != 0", coll));
+                let mutated = fn_ctx.contains(&format!("{}.clear(", coll))
+                    || fn_ctx.contains(&format!("{}.pop(", coll))
+                    || fn_ctx.contains(&format!("{}.truncate(", coll))
+                    || fn_ctx.contains(&format!("{}.length = 0", coll))
+                    || fn_ctx.contains(&format!("{}.length=0", coll))
+                    || fn_ctx.contains(&format!("{}[:] = []", coll))
+                    || fn_ctx.contains(&format!("{}[:]=[]", coll));
+                (guarded_empty_branch || guarded_nonempty) && !mutated
+            };
+            let has_inline_nonempty_len = (raw_divisor.ends_with(".len") && is_coll_guarded_nonempty(divisor))
+                || raw_divisor
+                    .strip_suffix(".length")
+                    .is_some_and(|c| is_coll_guarded_nonempty(c))
+                || py_len_coll.is_some_and(|c| is_coll_guarded_nonempty(c));
+            let has_aliased_nonempty_len = fn_ctx.lines().rev().find_map(|l| {
+                let t = l.trim();
+                let rhs = t
+                    .strip_prefix(&format!("let {} =", divisor))
+                    .or_else(|| t.strip_prefix(&format!("let mut {} =", divisor)))
+                    .or_else(|| t.strip_prefix(&format!("const {} =", divisor)))?;
+                let rhs = rhs.trim().trim_end_matches(';').trim();
+                let before_as = rhs.split(" as ").next().unwrap_or(rhs).trim();
+                let coll = before_as.strip_suffix(".len()")?.trim();
+                Some(is_coll_guarded_nonempty(coll))
+            }).unwrap_or(false);
+            if has_inline_nonempty_len || has_aliased_nonempty_len {
+                continue;
+            }
+
+            // Hunt Round 12/15: Reject divisor guard if `divisor` is reassigned, shadowed, or compound-assigned between guard and `/`
+            let guard_still_valid = |pat: &str| -> bool {
+                let Some(rel) = local_ctx.rfind(pat) else {
+                    return false;
+                };
+                let guard_end = context_start + rel + pat.len();
+                if guard_end < m.start() {
+                    !Self::is_var_reassigned_or_shadowed(&source[guard_end..m.start()], divisor)
+                } else {
+                    true
+                }
+            };
+
+            let has_eq_zero_guard = (guard_still_valid(&format!("if {} == 0", divisor))
+                || guard_still_valid(&format!("if ({} == 0", divisor))
+                || guard_still_valid(&format!("if {} == 0.0", divisor)))
+                && (local_ctx.contains("else")
+                    || local_ctx.contains("return")
+                    || local_ctx.contains("continue")
+                    || local_ctx.contains("break"));
+            if guard_still_valid(&format!("{} != 0", divisor))
+                || guard_still_valid(&format!("{} != 0.0", divisor))
+                || guard_still_valid(&format!("{} !== 0", divisor))
+                || guard_still_valid(&format!("{} > 0", divisor))
+                || guard_still_valid(&format!("{} > 1e-", divisor))
+                || guard_still_valid(&format!("{} >= 1e-", divisor))
+                || guard_still_valid(&format!("{} > f32::EPSILON", divisor))
+                || guard_still_valid(&format!("{} > f64::EPSILON", divisor))
+                || guard_still_valid(&format!("{} > EPSILON", divisor))
+                || guard_still_valid(&format!("{} >= 1", divisor))
+                || guard_still_valid(&format!("{} < 0", divisor))
+                || guard_still_valid(&format!("assert!({} != 0", divisor))
+                || guard_still_valid(&format!("assert!({} > 0", divisor))
+                || guard_still_valid(&format!("assert {} != 0", divisor))
+                || guard_still_valid(&format!("if ({})", divisor))
+                || guard_still_valid(&format!("if ({} )", divisor))
+                || guard_still_valid(&format!("if {}:", divisor))
+                || guard_still_valid(&format!("if not {}:", divisor))
+                || has_eq_zero_guard
+            {
+                continue;
+            }
+
+            return Some(format!(
+                "Unguarded division or modulo at byte {}: `{}` — denominator may be zero.",
+                m.start(),
+                expr
+            ));
         }
         None
     }
@@ -876,17 +1658,30 @@ impl AstGuard {
     }
 
     fn check_unsafe_unwrap(source: &str) -> Option<String> {
-        if !source.contains("unwrap") && !source.contains("expect") {
+        let has_unwrap = source.contains("unwrap") || source.contains("expect");
+        let has_panic_macro = source.contains("panic!(")
+            || source.contains("todo!(")
+            || source.contains("unimplemented!(");
+        if !has_unwrap && !has_panic_macro {
             return None;
         }
+        // Rust-centric rule: skip pure Python modules (e.g. `inspect.unwrap(fn)`).
+        let is_python = (source.contains("def ") || source.contains("import "))
+            && !source.contains("fn ")
+            && !source.contains("impl ")
+            && !source.contains("pub struct ");
+        if is_python {
+            return None;
+        }
+        let source = Self::strip_cfg_test_module(source);
         for cap in RE_UNWRAP.find_iter(source) {
             let before = &source[..cap.start()];
-            // Skip raw strings
-            if before.matches("r#\"").count() > before.matches("\"#").count() {
+            // Skip raw strings (comment-safe)
+            if Self::is_inside_raw_string(source, cap.start()) {
                 continue;
             }
-            // Skip test code
-            if before.contains("#[cfg(test)]") || before.contains("#[test]") {
+            // Skip test-annotated items (attribute-only)
+            if before.lines().any(|l| l.trim_start().starts_with("#[test]")) {
                 continue;
             }
             let last_newline = before.rfind('\n').unwrap_or(0);
@@ -894,11 +1689,22 @@ impl AstGuard {
             let trimmed = line.trim_start();
             if trimmed.starts_with("//")
                 || trimmed.starts_with('*')
+                || trimmed.starts_with('#')
                 || trimmed.starts_with('"')
                 || line.contains("LazyLock")
                 || line.contains("Regex::new")
+                || Self::is_in_string_or_comment_prefix(line, true)
             {
                 continue;
+            }
+            // `unwrap_unchecked` / `expect_unchecked` cause immediate UB on None/Err — never suppress via context heuristic
+            let call_text = cap.as_str();
+            if call_text.contains("unchecked") {
+                return Some(format!(
+                    "Unsafe `{}` at byte {} — causes undefined behavior on None/Err.",
+                    call_text.trim_end_matches('('),
+                    cap.start()
+                ));
             }
             // Expanded 5-line context window for guard detection
             let context_start = before
@@ -923,15 +1729,64 @@ impl AstGuard {
                 cap.start()
             ));
         }
+        if has_panic_macro {
+            // Find `fn main` body span (if present) so panics inside `fn main()` are allowed
+            let main_span = source.find("fn main(").and_then(|pos| {
+                let brace = source[pos..].find('{').map(|rel| pos + rel)?;
+                let bytes = source.as_bytes();
+                let mut depth = 0usize;
+                for (idx, &b) in bytes.iter().enumerate().skip(brace) {
+                    if b == b'{' {
+                        depth += 1;
+                    } else if b == b'}' {
+                        depth = depth.saturating_sub(1);
+                        if depth == 0 {
+                            return Some((brace, idx));
+                        }
+                    }
+                }
+                None
+            });
+            for pat in ["panic!(", "todo!(", "unimplemented!("] {
+                let mut offset = 0usize;
+                while let Some(rel) = source[offset..].find(pat) {
+                    let abs = offset + rel;
+                    offset = abs + pat.len();
+                    if Self::is_inside_block_comment_or_raw_string(source, abs) {
+                        continue;
+                    }
+                    let before = &source[..abs];
+                    if before.lines().any(|l| l.trim_start().starts_with("#[test]")) {
+                        continue;
+                    }
+                    let last_nl = before.rfind('\n').map(|p| p + 1).unwrap_or(0);
+                    let line = &before[last_nl..];
+                    let trimmed = line.trim_start();
+                    if trimmed.starts_with("//")
+                        || trimmed.starts_with('*')
+                        || trimmed.starts_with('#')
+                        || Self::is_in_string_or_comment_prefix(line, true)
+                    {
+                        continue;
+                    }
+                    let inside_main = main_span
+                        .map(|(s, e)| abs >= s && abs <= e)
+                        .unwrap_or(false);
+                    if !inside_main {
+                        return Some(format!(
+                            "Unrecoverable `{}` in library code at byte {} — return Result/Option instead of panicking.",
+                            pat.trim_end_matches('('),
+                            abs
+                        ));
+                    }
+                }
+            }
+        }
         None
     }
 
     fn check_async_mutex(source: &str) -> Option<String> {
-        let code = if let Some(idx) = source.find("#[cfg(test)]") {
-            &source[..idx]
-        } else {
-            source
-        };
+        let code = Self::strip_cfg_test_module(source);
 
         let file_has_sync_mutex = RE_SYNC_MUTEX.is_match(code);
         if !file_has_sync_mutex {
@@ -1012,13 +1867,12 @@ impl AstGuard {
     }
 
     fn check_redos(source: &str) -> Option<String> {
-        let code = if let Some(idx) = source.find("#[cfg(test)]") {
-            &source[..idx]
-        } else {
-            source
-        };
+        let code = Self::strip_cfg_test_module(source);
 
         for m in RE_REDOS.find_iter(code) {
+            if Self::is_inside_block_comment_or_raw_string(code, m.start()) {
+                continue;
+            }
             let line_start = code[..m.start()]
                 .rfind('\n')
                 .map(|idx| idx + 1)
@@ -1035,7 +1889,7 @@ impl AstGuard {
             }
             return Some(format!(
                 "Catastrophic ReDoS pattern at byte {}: `{}` — nested quantifiers cause O(2^n) backtracking.",
-                m.start(), &m.as_str()[..m.as_str().len().min(60)]
+                m.start(), m.as_str().chars().take(60).collect::<String>()
             ));
         }
         None
@@ -1043,6 +1897,122 @@ impl AstGuard {
 
     pub fn check_null_deref(source: &str) -> Option<String> {
         FactStack::check_null_deref(source)
+    }
+
+    /// Detects Rust `unsafe { ... }`, `unsafe fn`, `unsafe impl`, `unsafe trait`, and `unsafe extern`
+    /// while skipping comments, string literals, raw strings, and `#[cfg(test)]` sections.
+    pub fn check_unsafe_block(source: &str) -> Option<String> {
+        let code = Self::strip_cfg_test_module(source);
+        let has_raw_ptr_ctx = code.contains("*const ")
+            || code.contains("*mut ")
+            || code.contains("as_ptr(")
+            || code.contains("as_mut_ptr(");
+        let has_dot = code.contains('.');
+        if !code.contains("unsafe")
+            && !code.contains("asm!")
+            && !code.contains("extern ")
+            && !code.contains("transmute")
+            && !code.contains("zeroed")
+            && !code.contains("uninitialized")
+            && !code.contains("from_raw_parts")
+            && !code.contains("ptr::")
+            && !(has_dot
+                && (code.contains("get_unchecked")
+                    || code.contains("offset(")
+                    || code.contains("wrapping_offset(")
+                    || code.contains("byte_offset(")
+                    || code.contains("wrapping_byte_offset(")
+                    || code.contains("byte_add(")
+                    || code.contains("wrapping_byte_add(")
+                    || code.contains("byte_sub(")
+                    || code.contains("wrapping_byte_sub(")
+                    || code.contains("offset_from(")
+                    || code.contains("byte_offset_from(")
+                    || code.contains("sub_ptr(")
+                    || code.contains("read_volatile(")
+                    || code.contains("read_unaligned(")
+                    || code.contains("write_volatile(")
+                    || code.contains("write_unaligned(")
+                    || code.contains("assume_init(")
+                    || code.contains("add(")
+                    || code.contains("sub(")
+                    || code.contains("wrapping_add(")
+                    || code.contains("wrapping_sub(")))
+        {
+            return None;
+        }
+        for m in RE_UNSAFE_BLOCK.find_iter(code) {
+            let before = &code[..m.start()];
+            if Self::is_inside_raw_string(code, m.start()) {
+                continue;
+            }
+            if before.lines().any(|l| l.trim_start().starts_with("#[test]")) {
+                continue;
+            }
+            let last_nl = before.rfind('\n').map(|p| p + 1).unwrap_or(0);
+            let line = &before[last_nl..];
+            let trimmed = line.trim_start();
+            if trimmed.starts_with("//")
+                || trimmed.starts_with('*')
+                || trimmed.starts_with("/*")
+                || trimmed.starts_with('#')
+            {
+                continue;
+            }
+            if Self::is_in_string_or_comment_prefix(line, true) {
+                continue;
+            }
+            return Some(format!(
+                "Unsafe Rust construct at byte {}: `{}` — bypasses memory safety guarantees.",
+                m.start(),
+                m.as_str().trim()
+            ));
+        }
+
+        // Scoped raw-pointer arithmetic: flag `p.add(`, `p.sub(`, `p.wrapping_add(`, `p.wrapping_sub(`
+        // only when `p` is declared as a raw pointer (`*const`/`*mut`/`as_ptr`), avoiding false positives on safe types.
+        if has_raw_ptr_ctx {
+            let mut raw_ptr_vars: Vec<&str> = Vec::new();
+            for cap in RE_RAW_PTR_VAR.captures_iter(code) {
+                if let Some(v) = cap.get(1).or_else(|| cap.get(2)) {
+                    raw_ptr_vars.push(v.as_str());
+                }
+            }
+            if !raw_ptr_vars.is_empty() {
+                for cap in RE_RAW_PTR_ARITH_CALL.captures_iter(code) {
+                    let (Some(m), Some(recv_m)) = (cap.get(0), cap.get(1)) else {
+                        continue;
+                    };
+                    if !raw_ptr_vars.contains(&recv_m.as_str()) {
+                        continue;
+                    }
+                    let before = &code[..m.start()];
+                    if Self::is_inside_raw_string(code, m.start()) {
+                        continue;
+                    }
+                    if before.lines().any(|l| l.trim_start().starts_with("#[test]")) {
+                        continue;
+                    }
+                    let last_nl = before.rfind('\n').map(|p| p + 1).unwrap_or(0);
+                    let line = &before[last_nl..];
+                    let trimmed = line.trim_start();
+                    if trimmed.starts_with("//")
+                        || trimmed.starts_with('*')
+                        || trimmed.starts_with("/*")
+                        || trimmed.starts_with('#')
+                        || Self::is_in_string_or_comment_prefix(line, true)
+                    {
+                        continue;
+                    }
+                    return Some(format!(
+                        "Unsafe raw pointer arithmetic at byte {}: `{}` — bypasses bounds safety.",
+                        m.start(),
+                        m.as_str().trim()
+                    ));
+                }
+            }
+        }
+        None
     }
 }
 

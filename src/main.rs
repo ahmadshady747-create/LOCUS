@@ -9,13 +9,14 @@ use std::process;
 use std::time::Instant;
 
 use locus_engine::{
-    run_stdio_server, AstDiffEngine, AstGuard, AutoFixer, ContextSlicer, ContractSynthesizer,
-    DataFlowTracker, HybridMatcher, Language, LeaseRegistry, NullPropagationTracker, SymbolGraph,
+    run_stdio_server, AstDiffEngine, AstGuard, AutoFixer, ContextMode, ContextSlicer,
+    ContractSynthesizer, DataFlowTracker, GatePolicy, HybridMatcher, Language, LeaseRegistry,
+    NullPropagationTracker, RuleMask, RuleRunner, SymbolGraph, DEFAULT_CONTEXT_TOKEN_BUDGET,
 };
 
 fn print_usage() {
     eprintln!(
-        "locus-engine CLI v{}\n\nUSAGE:\n    locus check <file_path>\n    locus skeleton <file_path>\n    locus contract <intent> [--lang <lang>] [--target <file_path>]\n    locus slice <symbol_name> <file_path> [--depth <depth>]\n    locus graph <directory_path>\n    locus impact <symbol_name> <file_or_dir> [--depth <depth>]\n    locus refs <symbol_name> <directory_path>\n    locus patch <file_path> --symbol <symbol_name> --with <new_code>\n    locus fix <file_path>\n    locus search <query> [<directory_path>]\n    locus taint <file_path> [<symbol_name>]\n    locus lease <acquire|release|list> ...\n    locus mcp\n\nCOMMANDS:\n    check       Run deterministic safety verification on a target source file\n    skeleton    Extract high-level AST skeleton preserving imports, types, and component signatures\n    contract    Synthesize strict type scaffolding and safety invariant checklist from intent\n    slice       Extract high-density intent context slice around a target symbol\n    graph       Index directory, construct cross-file symbol graph, and report architectural health\n    impact      Analyze blast-radius impact and breaking change risk of modifying a symbol\n    refs        Find all inbound references, imports, and call sites of a symbol across the project\n    patch       Surgically replace a named AST symbol with new code\n    fix         Deterministically remediate unclosed JSX, null access, and conditional hooks\n    search      Execute sub-millisecond in-memory hybrid AST lexical + HNSW vector search\n    taint       Trace cross-file taint flows, unvalidated inputs, and unhandled Option/null returns\n    lease       Manage multi-agent concurrency leases on fully qualified symbols (FQN)\n    mcp         Start MCP server over stdio for Claude Code, Cursor, and Antigravity\nNOTE:\n    check is a fast first-failure gate over all 32 invariant rules: it stops at\n    the first violation. The MCP tool check_safety_all reports every violation.\n",
+        "locus-engine CLI v{}\n\nUSAGE:\n    locus check <file_path> [--policy <strict|balanced|advisory>] [--baseline <base_file>] [--all]\n    locus skeleton <file_path>\n    locus contract <intent> [--lang <lang>] [--target <file_path>]\n    locus slice <symbol_name> <file_path> [--depth <depth>]\n    locus graph <directory_path>\n    locus impact <symbol_name> <file_or_dir> [--depth <depth>]\n    locus refs <symbol_name> <directory_path>\n    locus patch <file_path> --symbol <symbol_name> --with <new_code>\n    locus fix <file_path>\n    locus search <query> [<directory_path>]\n    locus taint <file_path> [<symbol_name>]\n    locus lease <acquire|release|list> ...\n    locus mcp\n\nCOMMANDS:\n    check       Run deterministic safety verification on a target source file\n    skeleton    Extract high-level AST skeleton preserving imports, types, and component signatures\n    contract    Synthesize strict type scaffolding and safety invariant checklist from intent\n    slice       Extract high-density intent context slice around a target symbol\n    graph       Index directory, construct cross-file symbol graph, and report architectural health\n    impact      Analyze blast-radius impact and breaking change risk of modifying a symbol\n    refs        Find all inbound references, imports, and call sites of a symbol across the project\n    patch       Surgically replace a named AST symbol with new code\n    fix         Deterministically remediate unclosed JSX, null access, and conditional hooks\n    search      Execute sub-millisecond in-memory hybrid AST lexical + HNSW vector search\n    taint       Trace cross-file taint flows, unvalidated inputs, and unhandled Option/null returns\n    lease       Manage multi-agent concurrency leases on fully qualified symbols (FQN)\n    mcp         Start MCP server over stdio for Claude Code, Cursor, and Antigravity\nNOTE:\n    check is a fast first-failure gate over all 33 invariant rules: it stops at\n    the first violation. The MCP tool check_safety_all reports every violation.\n",
         env!("CARGO_PKG_VERSION")
     );
 }
@@ -75,14 +76,31 @@ fn main() {
 
         "slice" => {
             if args.len() < 4 {
-                eprintln!("Usage: locus slice <symbol_name> <file_path> [--depth <depth>]");
+                eprintln!("Usage: locus slice <symbol_name> <file_path> [--depth <depth>] [--budget <tokens>] [--mode <full_plus_locus|exact_slice|minimal>]");
                 process::exit(1);
             }
             let symbol = &args[2];
             let file_path = &args[3];
             let mut depth = 2usize;
-            if args.len() > 5 && args[4] == "--depth" {
-                depth = args[5].parse().unwrap_or(2);
+            let mut budget_opt: Option<usize> = None;
+            let mut mode_opt: Option<&str> = None;
+            let mut idx = 4;
+            while idx < args.len() {
+                match args[idx].as_str() {
+                    "--depth" if idx + 1 < args.len() => {
+                        depth = args[idx + 1].parse().unwrap_or(2);
+                        idx += 2;
+                    }
+                    "--budget" if idx + 1 < args.len() => {
+                        budget_opt = args[idx + 1].parse().ok();
+                        idx += 2;
+                    }
+                    "--mode" if idx + 1 < args.len() => {
+                        mode_opt = Some(args[idx + 1].as_str());
+                        idx += 2;
+                    }
+                    _ => idx += 1,
+                }
             }
 
             let content = match fs::read_to_string(file_path) {
@@ -97,7 +115,13 @@ fn main() {
                 .and_then(|e| e.to_str())
                 .unwrap_or("");
             let lang = Language::from_extension(ext);
-            let slice = ContextSlicer::slice_from_source(&content, symbol, depth, lang);
+            let slice = if budget_opt.is_some() || mode_opt.is_some() {
+                let mode = ContextMode::from_str_opt(mode_opt);
+                let budget = budget_opt.unwrap_or(DEFAULT_CONTEXT_TOKEN_BUDGET);
+                ContextSlicer::slice_with_budget(&content, symbol, depth, lang, budget, mode)
+            } else {
+                ContextSlicer::slice_from_source(&content, symbol, depth, lang)
+            };
             println!("{}", slice.sliced_code);
         }
 
@@ -124,11 +148,65 @@ fn main() {
         }
 
         "check" => {
-            if args.len() < 3 {
-                eprintln!("Error: Missing <file_path> for 'check' command.");
-                process::exit(1);
+            let mut file_path_opt: Option<&str> = None;
+            let mut policy_opt: Option<&str> = None;
+            let mut baseline_opt: Option<&str> = None;
+            let mut run_all = false;
+            let mut idx = 2;
+            while idx < args.len() {
+                match args[idx].as_str() {
+                    "--policy" => {
+                        if idx + 1 >= args.len() {
+                            eprintln!("Error: '--policy' requires a value (<strict|balanced|advisory>).");
+                            eprintln!("Usage: locus check <file_path> [--policy <strict|balanced|advisory>] [--baseline <base_file>] [--all]");
+                            process::exit(1);
+                        }
+                        policy_opt = Some(args[idx + 1].as_str());
+                        idx += 2;
+                    }
+                    "--baseline" => {
+                        if idx + 1 >= args.len() {
+                            eprintln!("Error: '--baseline' requires a file path.");
+                            eprintln!("Usage: locus check <file_path> [--policy <strict|balanced|advisory>] [--baseline <base_file>] [--all]");
+                            process::exit(1);
+                        }
+                        baseline_opt = Some(args[idx + 1].as_str());
+                        idx += 2;
+                    }
+                    "--all" => {
+                        run_all = true;
+                        idx += 1;
+                    }
+                    "-h" | "--help" => {
+                        eprintln!("Usage: locus check <file_path> [--policy <strict|balanced|advisory>] [--baseline <base_file>] [--all]");
+                        process::exit(0);
+                    }
+                    arg if arg.starts_with('-') => {
+                        eprintln!("Error: Unknown option '{}' for 'check' command.", arg);
+                        eprintln!("Usage: locus check <file_path> [--policy <strict|balanced|advisory>] [--baseline <base_file>] [--all]");
+                        process::exit(1);
+                    }
+                    positional => {
+                        if file_path_opt.is_none() {
+                            file_path_opt = Some(positional);
+                        } else {
+                            eprintln!("Error: Unexpected extra argument '{}' for 'check' command.", positional);
+                            eprintln!("Usage: locus check <file_path> [--policy <strict|balanced|advisory>] [--baseline <base_file>] [--all]");
+                            process::exit(1);
+                        }
+                        idx += 1;
+                    }
+                }
             }
-            let file_path = &args[2];
+            let file_path = match file_path_opt {
+                Some(p) => p,
+                None => {
+                    eprintln!("Error: Missing <file_path> for 'check' command.");
+                    eprintln!("Usage: locus check <file_path> [--policy <strict|balanced|advisory>] [--baseline <base_file>] [--all]");
+                    process::exit(1);
+                }
+            };
+
             let content = match fs::read_to_string(file_path) {
                 Ok(c) => c,
                 Err(e) => {
@@ -137,21 +215,103 @@ fn main() {
                 }
             };
 
-            let report = AstGuard::verify(&content);
-            if report.passed {
-                println!(
-                    "PASS: '{}' verified safe across 32 invariant rules (0 violations, {:.2}ms)",
-                    file_path, report.latency_ms
+            if let Some(base_path) = baseline_opt {
+                let base_content = match fs::read_to_string(base_path) {
+                    Ok(c) => c,
+                    Err(e) => {
+                        eprintln!("Error reading baseline '{}': {}", base_path, e);
+                        process::exit(1);
+                    }
+                };
+                let policy = policy_opt
+                    .map(GatePolicy::from_profile_str)
+                    .unwrap_or_else(GatePolicy::strict);
+                let diff = RuleRunner::verify_diff_with_policy(
+                    &base_content,
+                    &content,
+                    RuleMask::ALL_RULES,
+                    &policy,
                 );
-            } else {
-                eprintln!(
-                    "FAIL: '{}' violated safety invariants ({:.2}ms):",
-                    file_path, report.latency_ms
-                );
-                for v in report.violations {
-                    eprintln!("  - {}", v);
+                if diff.passed {
+                    println!(
+                        "PASS (diff/{}): '{}' has 0 new blocking violations ({} new warnings, {} pre-existing suppressed, {} resolved, {:.2}ms)",
+                        policy.profile.as_str(),
+                        file_path,
+                        diff.new_warnings.len(),
+                        diff.preexisting_violations.len(),
+                        diff.resolved_count,
+                        diff.latency_ms
+                    );
+                    for w in &diff.new_warnings {
+                        println!("  [WARN] {}", w.format_message());
+                    }
+                } else {
+                    eprintln!(
+                        "FAIL (diff/{}): '{}' introduced {} new blocking violation(s) ({} pre-existing suppressed, {:.2}ms):",
+                        policy.profile.as_str(),
+                        file_path,
+                        diff.new_blocking_violations.len(),
+                        diff.preexisting_violations.len(),
+                        diff.latency_ms
+                    );
+                    for b in &diff.new_blocking_violations {
+                        eprintln!("  [BLOCK] {}", b.format_message());
+                    }
+                    for w in &diff.new_warnings {
+                        eprintln!("  [WARN] {}", w.format_message());
+                    }
+                    process::exit(1);
                 }
-                process::exit(1);
+            } else if policy_opt.is_some() || run_all {
+                let policy = policy_opt
+                    .map(GatePolicy::from_profile_str)
+                    .unwrap_or_else(GatePolicy::strict);
+                let report = RuleRunner::verify_with_policy(&content, RuleMask::ALL_RULES, &policy);
+                if report.passed {
+                    println!(
+                        "PASS ({}): '{}' verified across 33 invariant rules (0 blocking, {} warning(s), {:.2}ms)",
+                        policy.profile.as_str(),
+                        file_path,
+                        report.warnings.len(),
+                        report.latency_ms
+                    );
+                    for w in &report.warnings {
+                        println!("  [WARN] {}", w.format_message());
+                    }
+                } else {
+                    eprintln!(
+                        "FAIL ({}): '{}' had {} blocking violation(s) and {} warning(s) ({:.2}ms):",
+                        policy.profile.as_str(),
+                        file_path,
+                        report.blocking_violations.len(),
+                        report.warnings.len(),
+                        report.latency_ms
+                    );
+                    for b in &report.blocking_violations {
+                        eprintln!("  [BLOCK] {}", b.format_message());
+                    }
+                    for w in &report.warnings {
+                        eprintln!("  [WARN] {}", w.format_message());
+                    }
+                    process::exit(1);
+                }
+            } else {
+                let report = AstGuard::verify(&content);
+                if report.passed {
+                    println!(
+                        "PASS: '{}' verified safe across 33 invariant rules (0 violations, {:.2}ms)",
+                        file_path, report.latency_ms
+                    );
+                } else {
+                    eprintln!(
+                        "FAIL: '{}' violated safety invariants ({:.2}ms):",
+                        file_path, report.latency_ms
+                    );
+                    for v in report.violations {
+                        eprintln!("  - {}", v);
+                    }
+                    process::exit(1);
+                }
             }
         }
 

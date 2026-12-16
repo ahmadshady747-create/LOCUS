@@ -14,7 +14,7 @@ use crate::contract::ContractSynthesizer;
 use crate::diff::AstDiffEngine;
 use crate::graph::SymbolGraph;
 use crate::guard::AstGuard;
-use crate::slice::ContextSlicer;
+use crate::slice::{ContextMode, ContextSlicer, DEFAULT_CONTEXT_TOKEN_BUDGET};
 use crate::types::Language;
 use crate::types::ViolationKind;
 
@@ -34,8 +34,8 @@ struct JsonRpcRequest {
 
 /// Dispatches a single raw JSON-RPC string message and returns the response JSON string if appropriate.
 pub fn handle_json_rpc_message(raw_json: &str) -> Option<String> {
-    let req: JsonRpcRequest = match serde_json::from_str(raw_json) {
-        Ok(r) => r,
+    let raw_val: Value = match serde_json::from_str(raw_json) {
+        Ok(v) => v,
         Err(err) => {
             let err_resp = json!({
                 "jsonrpc": "2.0",
@@ -48,6 +48,46 @@ pub fn handle_json_rpc_message(raw_json: &str) -> Option<String> {
             return Some(err_resp.to_string());
         }
     };
+
+    if !raw_val.is_object() {
+        let err_resp = json!({
+            "jsonrpc": "2.0",
+            "id": Value::Null,
+            "error": {
+                "code": -32600,
+                "message": "Invalid Request: expected JSON-RPC object"
+            }
+        });
+        return Some(err_resp.to_string());
+    }
+
+    let req: JsonRpcRequest = match serde_json::from_value(raw_val.clone()) {
+        Ok(r) => r,
+        Err(err) => {
+            let err_id = raw_val.get("id").cloned().unwrap_or(Value::Null);
+            let err_resp = json!({
+                "jsonrpc": "2.0",
+                "id": err_id,
+                "error": {
+                    "code": -32600,
+                    "message": format!("Invalid Request: {}", err)
+                }
+            });
+            return Some(err_resp.to_string());
+        }
+    };
+
+    if !req.jsonrpc.is_empty() && req.jsonrpc != "2.0" {
+        let err_resp = json!({
+            "jsonrpc": "2.0",
+            "id": req.id.unwrap_or(Value::Null),
+            "error": {
+                "code": -32600,
+                "message": format!("Invalid Request: unsupported jsonrpc version '{}'", req.jsonrpc)
+            }
+        });
+        return Some(err_resp.to_string());
+    }
 
     let id = req.id.clone().unwrap_or(Value::Null);
     let is_notification = req.id.is_none();
@@ -226,6 +266,15 @@ pub fn handle_json_rpc_message(raw_json: &str) -> Option<String> {
                                     "type": "string",
                                     "enum": ["rust", "typescript", "javascript", "tsx", "jsx", "svelte", "astro", "vue", "python"],
                                     "description": "Programming language"
+                                },
+                                "budget": {
+                                    "type": "integer",
+                                    "description": "Optional token budget for exact-text budget-aware slicing"
+                                },
+                                "mode": {
+                                    "type": "string",
+                                    "enum": ["full_plus_locus", "exact_slice", "minimal"],
+                                    "description": "Context mode: full_plus_locus (full file if within budget), exact_slice (verbatim spans), or minimal (legacy)"
                                 }
                             },
                             "required": ["symbol"]
@@ -340,7 +389,12 @@ pub fn handle_json_rpc_message(raw_json: &str) -> Option<String> {
                                 },
                                 "budget": {
                                     "type": "integer",
-                                    "description": "Optional token budget limit (default: 2000)"
+                                    "description": "Optional token budget limit (default: 12000; full verbatim file included whenever it fits within budget)"
+                                },
+                                "mode": {
+                                    "type": "string",
+                                    "enum": ["full_plus_locus", "exact_slice", "minimal"],
+                                    "description": "Context assembly mode (default: full_plus_locus)"
                                 },
                                 "depth": {
                                     "type": "integer",
@@ -789,17 +843,32 @@ pub fn handle_json_rpc_message(raw_json: &str) -> Option<String> {
                     },
                     {
                         "name": "diff_check",
-                        "description": "Agentic change-scoped check: verifies new_code and reports whether the first violation lies inside the changed line range (computed by common line prefix/suffix against old_code) or is pre-existing, plus a baseline check of old_code. Lets an agent tell 'my edit broke this' apart from 'this was already broken'.",
+                        "description": "Native baseline/diff safety gate: compares new_code against old_code using line-shift-resilient violation fingerprinting and caller-configurable severity tiers (strict|balanced|advisory). Reports only NEW blocking violations as failures while tracking pre-existing violations and resolved counts.",
                         "inputSchema": {
                             "type": "object",
                             "properties": {
                                 "old_code": {
                                     "type": "string",
-                                    "description": "Original source code before the edit"
+                                    "description": "Original baseline source code before the edit"
                                 },
                                 "new_code": {
                                     "type": "string",
                                     "description": "Source code after the edit"
+                                },
+                                "policy": {
+                                    "type": "string",
+                                    "enum": ["strict", "balanced", "advisory"],
+                                    "description": "Optional severity profile: 'strict' (default, all rules block), 'balanced' (Rust/security rules block, heuristic rules warn), or 'advisory' (warn only)"
+                                },
+                                "warn_rules": {
+                                    "type": "array",
+                                    "items": { "type": "string" },
+                                    "description": "Optional list of rule names (e.g. 'ARRAY_OOB') to downgrade to warnings"
+                                },
+                                "block_rules": {
+                                    "type": "array",
+                                    "items": { "type": "string" },
+                                    "description": "Optional list of rule names (e.g. 'UNSAFE_BLOCK') to enforce as blocking"
                                 }
                             },
                             "required": ["old_code", "new_code"]
@@ -807,7 +876,7 @@ pub fn handle_json_rpc_message(raw_json: &str) -> Option<String> {
                     },
                     {
                         "name": "check_safety_all",
-                        "description": "Runs all 32 invariant rules and returns EVERY violation found (with violation_count), unlike check_safety which stops at the first failure. Lets an agent fix all violations in one pass instead of looping fix-recheck per violation.",
+                        "description": "Runs all 33 invariant rules with optional severity policy (strict|balanced|advisory) and optional baseline/diff comparison (baseline_code or baseline_path). Separates blocking_violations from non-blocking warnings.",
                         "inputSchema": {
                             "type": "object",
                             "properties": {
@@ -818,6 +887,29 @@ pub fn handle_json_rpc_message(raw_json: &str) -> Option<String> {
                                 "code": {
                                     "type": "string",
                                     "description": "Raw code snippet to verify (optional if path is provided)"
+                                },
+                                "policy": {
+                                    "type": "string",
+                                    "enum": ["strict", "balanced", "advisory"],
+                                    "description": "Optional severity profile: 'strict' (default), 'balanced', or 'advisory'"
+                                },
+                                "warn_rules": {
+                                    "type": "array",
+                                    "items": { "type": "string" },
+                                    "description": "Optional rule names to treat as warnings"
+                                },
+                                "block_rules": {
+                                    "type": "array",
+                                    "items": { "type": "string" },
+                                    "description": "Optional rule names to enforce as blocking"
+                                },
+                                "baseline_code": {
+                                    "type": "string",
+                                    "description": "Optional baseline source snapshot; when provided, only NEW violations fail the gate"
+                                },
+                                "baseline_path": {
+                                    "type": "string",
+                                    "description": "Optional path to a baseline source file on disk for diff mode"
                                 }
                             }
                         }
@@ -834,9 +926,49 @@ pub fn handle_json_rpc_message(raw_json: &str) -> Option<String> {
         }
 
         "tools/call" => {
-            let params = req.params.unwrap_or(Value::Null);
-            let tool_name = params.get("name").and_then(|n| n.as_str()).unwrap_or("");
-            let arguments = params.get("arguments").cloned().unwrap_or(json!({}));
+            let params = match req.params {
+                Some(v) if v.is_object() => v,
+                _ => {
+                    let err_resp = json!({
+                        "jsonrpc": "2.0",
+                        "id": id,
+                        "error": {
+                            "code": -32602,
+                            "message": "Invalid params: expected object with 'name' field"
+                        }
+                    });
+                    return Some(err_resp.to_string());
+                }
+            };
+            let tool_name = match params.get("name").and_then(|n| n.as_str()) {
+                Some(n) if !n.trim().is_empty() => n,
+                _ => {
+                    let err_resp = json!({
+                        "jsonrpc": "2.0",
+                        "id": id,
+                        "error": {
+                            "code": -32602,
+                            "message": "Invalid params: missing or empty string 'name'"
+                        }
+                    });
+                    return Some(err_resp.to_string());
+                }
+            };
+            let arguments = match params.get("arguments") {
+                None | Some(Value::Null) => json!({}),
+                Some(v) if v.is_object() => v.clone(),
+                Some(_) => {
+                    let err_resp = json!({
+                        "jsonrpc": "2.0",
+                        "id": id,
+                        "error": {
+                            "code": -32602,
+                            "message": "Invalid params: 'arguments' must be a JSON object"
+                        }
+                    });
+                    return Some(err_resp.to_string());
+                }
+            };
 
             let tool_result = execute_tool(tool_name, &arguments);
             let resp = json!({
@@ -919,8 +1051,42 @@ fn fix_pattern(kind: &ViolationKind) -> &'static str {
         ViolationKind::AsyncMutexAcrossAwait => {
             "Scope and drop the mutex guard before `.await`, or use an async-aware lock."
         }
+        ViolationKind::UnsafeBlock => {
+            "Avoid `unsafe` blocks/items; replace raw pointer dereferences or FFI with safe Rust abstractions."
+        }
         _ => "Manual review required for this rule; see detail.",
     }
+}
+
+/// Build a `GatePolicy` from optional MCP tool arguments (`policy`, `warn_rules`, `block_rules`).
+fn parse_mcp_gate_policy(args: &Value) -> crate::guard::GatePolicy {
+    let mut policy = match args.get("policy").and_then(|v| v.as_str()) {
+        Some(p) => crate::guard::GatePolicy::from_profile_str(p),
+        None => crate::guard::GatePolicy::strict(),
+    };
+    if let Some(arr) = args.get("warn_rules").and_then(|v| v.as_array()) {
+        for item in arr {
+            if let Some(name) = item.as_str() {
+                if let Some(kind) = ViolationKind::from_str_name(name) {
+                    policy
+                        .overrides
+                        .insert(kind, crate::guard::RuleSeverity::Warn);
+                }
+            }
+        }
+    }
+    if let Some(arr) = args.get("block_rules").and_then(|v| v.as_array()) {
+        for item in arr {
+            if let Some(name) = item.as_str() {
+                if let Some(kind) = ViolationKind::from_str_name(name) {
+                    policy
+                        .overrides
+                        .insert(kind, crate::guard::RuleSeverity::Block);
+                }
+            }
+        }
+    }
+    policy
 }
 
 /// Changed line range in `new_lines` relative to `old_lines`, computed by
@@ -1150,6 +1316,8 @@ fn execute_tool(name: &str, args: &Value) -> Value {
                 }
             };
             let depth = args.get("depth").and_then(|d| d.as_u64()).unwrap_or(2) as usize;
+            let budget_opt = args.get("budget").and_then(|b| b.as_u64()).map(|b| b as usize);
+            let mode_opt = args.get("mode").and_then(|m| m.as_str());
             let lang_str = args
                 .get("language")
                 .and_then(|s| s.as_str())
@@ -1157,7 +1325,13 @@ fn execute_tool(name: &str, args: &Value) -> Value {
             let lang = Language::from_extension(lang_str);
 
             if let Some(code) = args.get("code").and_then(|s| s.as_str()) {
-                let slice = ContextSlicer::slice_from_source(code, symbol, depth, lang);
+                let slice = if budget_opt.is_some() || mode_opt.is_some() {
+                    let mode = ContextMode::from_str_opt(mode_opt);
+                    let budget = budget_opt.unwrap_or(DEFAULT_CONTEXT_TOKEN_BUDGET);
+                    ContextSlicer::slice_with_budget(code, symbol, depth, lang, budget, mode)
+                } else {
+                    ContextSlicer::slice_from_source(code, symbol, depth, lang)
+                };
                 json!({
                     "content": [
                         {
@@ -1194,7 +1368,13 @@ fn execute_tool(name: &str, args: &Value) -> Value {
                         .and_then(|e| e.to_str())
                         .unwrap_or(lang_str);
                     let file_lang = Language::from_extension(ext);
-                    let slice = ContextSlicer::slice_from_source(&code, symbol, depth, file_lang);
+                    let slice = if budget_opt.is_some() || mode_opt.is_some() {
+                        let mode = ContextMode::from_str_opt(mode_opt);
+                        let budget = budget_opt.unwrap_or(DEFAULT_CONTEXT_TOKEN_BUDGET);
+                        ContextSlicer::slice_with_budget(&code, symbol, depth, file_lang, budget, mode)
+                    } else {
+                        ContextSlicer::slice_from_source(&code, symbol, depth, file_lang)
+                    };
                     json!({
                         "content": [
                             {
@@ -1368,6 +1548,12 @@ fn execute_tool(name: &str, args: &Value) -> Value {
 
             let symbol_opt = args.get("symbol").and_then(|s| s.as_str());
             let depth = args.get("depth").and_then(|d| d.as_u64()).unwrap_or(2) as usize;
+            let budget = args
+                .get("budget")
+                .and_then(|b| b.as_u64())
+                .map(|b| b as usize)
+                .unwrap_or(DEFAULT_CONTEXT_TOKEN_BUDGET);
+            let mode = ContextMode::from_str_opt(args.get("mode").and_then(|m| m.as_str()));
 
             let file_path = Path::new(target_file);
             let content = match fs::read_to_string(file_path) {
@@ -1383,10 +1569,16 @@ fn execute_tool(name: &str, args: &Value) -> Value {
             let ext = file_path.extension().and_then(|e| e.to_str()).unwrap_or("");
             let lang = Language::from_extension(ext);
 
-            let skeleton = AstDiffEngine::skeletonize(&content, lang);
-            let token_savings = SymbolGraph::calculate_token_savings(&content, &skeleton);
+            let prepared = ContextSlicer::prepare_context(
+                &content,
+                symbol_opt,
+                depth,
+                lang,
+                budget,
+                mode,
+            );
 
-            let (sliced_context, blast_radius, resolved_symbol) = if let Some(sym) = symbol_opt {
+            let (blast_radius, resolved_symbol) = if let Some(sym) = symbol_opt {
                 let parent_dir = file_path.parent().unwrap_or(Path::new("."));
                 let search_root = if parent_dir.as_os_str().is_empty() {
                     Path::new(".")
@@ -1394,13 +1586,11 @@ fn execute_tool(name: &str, args: &Value) -> Value {
                     parent_dir
                 };
                 let graph = SymbolGraph::index_directory(search_root);
-
-                let slice = ContextSlicer::slice_from_source(&content, sym, depth, lang);
                 let report = graph.calculate_blast_radius(sym, Some(target_file), depth);
                 let resolved = graph.resolve_symbol(sym, Some(target_file));
-                (Some(slice.sliced_code), Some(report), resolved)
+                (Some(report), resolved)
             } else {
-                (None, None, None)
+                (None, None)
             };
 
             let latency_ms = start.elapsed().as_secs_f64() * 1000.0;
@@ -1408,11 +1598,19 @@ fn execute_tool(name: &str, args: &Value) -> Value {
             let payload = json!({
                 "target_file": target_file,
                 "language": lang.to_string(),
-                "file_skeleton": skeleton,
-                "token_savings_percent": token_savings,
+                "context_mode": prepared.context_mode,
+                "full_file_included": prepared.full_file_included,
+                "full_file": prepared.full_source,
+                "focus_excerpt": prepared.focus_excerpt,
+                "exact_text_verified": prepared.exact_text_verified,
+                "estimated_tokens": prepared.estimated_tokens,
+                "token_budget": prepared.token_budget,
+                "relevance_ranked_symbols": prepared.relevance_ranked_symbols,
+                "file_skeleton": prepared.file_skeleton,
+                "token_savings_percent": prepared.token_savings_percent,
                 "symbol": symbol_opt,
                 "resolved_symbol": resolved_symbol,
-                "sliced_context": sliced_context,
+                "sliced_context": prepared.focus_excerpt,
                 "blast_radius": blast_radius,
                 "latency_ms": latency_ms
             });
@@ -2077,32 +2275,52 @@ fn execute_tool(name: &str, args: &Value) -> Value {
                 }
             };
 
+            let policy = parse_mcp_gate_policy(args);
             let old_lines: Vec<&str> = old_code.lines().collect();
             let new_lines: Vec<&str> = new_code.lines().collect();
             let range = changed_line_range(&old_lines, &new_lines);
+            let diff_report = crate::guard::RuleRunner::verify_diff_with_policy(
+                old_code,
+                new_code,
+                crate::guard::RuleMask::ALL_RULES,
+                &policy,
+            );
             let new_report = AstGuard::verify(new_code);
             let old_report = AstGuard::verify(old_code);
-            let (vline, vcolumn) = new_report
-                .detail
-                .as_ref()
-                .and_then(|d| parse_byte_offset(d))
-                .and_then(|b| byte_to_line_col(new_code, b))
-                .map(|(l, c, _)| (Some(l), Some(c)))
+            let first_new = diff_report.new_blocking_violations.first();
+            let (vline, vcolumn) = first_new
+                .and_then(|f| f.line.zip(f.column))
+                .or_else(|| {
+                    new_report
+                        .detail
+                        .as_ref()
+                        .and_then(|d| parse_byte_offset(d))
+                        .and_then(|b| byte_to_line_col(new_code, b))
+                        .map(|(l, c, _)| (l, c))
+                })
+                .map(|(l, c)| (Some(l), Some(c)))
                 .unwrap_or((None, None));
             let in_changed_region = match (vline, range) {
                 (Some(l), Some((start, end))) => Some(l >= start && l <= end),
                 _ => None,
             };
             let result = json!({
-                "passed": new_report.passed,
+                "passed": diff_report.passed,
+                "diff_passed": diff_report.passed,
+                "full_file_passed": new_report.passed,
                 "baseline_passed": old_report.passed,
+                "policy": policy.profile.as_str(),
                 "changed_lines": range.map(|(s, e)| json!({"start": s, "end": e})),
-                "violation": new_report.violation.as_ref().map(|v| v.to_string()),
-                "detail": new_report.detail,
+                "violation": first_new.map(|f| f.kind.to_string()).or_else(|| new_report.violation.as_ref().map(|v| v.to_string())),
+                "detail": first_new.map(|f| f.detail.clone()).or(new_report.detail),
                 "violation_line": vline,
                 "violation_column": vcolumn,
                 "in_changed_region": in_changed_region,
-                "latency_ms": new_report.latency_ms
+                "new_blocking_violations": diff_report.new_blocking_violations,
+                "new_warnings": diff_report.new_warnings,
+                "preexisting_violations": diff_report.preexisting_violations,
+                "resolved_count": diff_report.resolved_count,
+                "latency_ms": diff_report.latency_ms
             });
             json!({
                 "content": [{"type": "text", "text": serde_json::to_string_pretty(&result).unwrap_or_default()}]
@@ -2129,15 +2347,85 @@ fn execute_tool(name: &str, args: &Value) -> Value {
                 });
             };
 
-            let report = crate::guard::RuleRunner::verify_all(&code);
-            let result = json!({
-                "passed": report.passed,
-                "violation": report.violation.as_ref().map(|v| v.to_string()),
-                "detail": report.detail,
-                "violations": report.violations,
-                "violation_count": report.violations.len(),
-                "latency_ms": report.latency_ms
-            });
+            let policy = parse_mcp_gate_policy(args);
+            let baseline_opt: Option<String> = if let Some(bc) = args.get("baseline_code").and_then(|s| s.as_str()) {
+                Some(bc.to_string())
+            } else if let Some(bp) = args.get("baseline_path").and_then(|s| s.as_str()) {
+                match fs::read_to_string(bp) {
+                    Ok(c) => Some(c),
+                    Err(e) => {
+                        return json!({
+                            "content": [{"type": "text", "text": format!("Error reading baseline_path '{}': {}", bp, e)}],
+                            "isError": true
+                        });
+                    }
+                }
+            } else {
+                None
+            };
+
+            let result = if let Some(base_code) = baseline_opt {
+                let diff = crate::guard::RuleRunner::verify_diff_with_policy(
+                    &base_code,
+                    &code,
+                    crate::guard::RuleMask::ALL_RULES,
+                    &policy,
+                );
+                let mut formatted: Vec<String> = diff
+                    .new_blocking_violations
+                    .iter()
+                    .map(crate::guard::GateFinding::format_message)
+                    .collect();
+                for w in &diff.new_warnings {
+                    formatted.push(format!("[WARN] {}", w.format_message()));
+                }
+                let first = diff.new_blocking_violations.first();
+                json!({
+                    "passed": diff.passed,
+                    "policy": policy.profile.as_str(),
+                    "baseline_mode": true,
+                    "violation": first.map(|f| f.kind.to_string()),
+                    "detail": first.map(|f| f.detail.clone()),
+                    "violations": formatted,
+                    "violation_count": diff.new_blocking_violations.len() + diff.new_warnings.len(),
+                    "blocking_count": diff.new_blocking_violations.len(),
+                    "warning_count": diff.new_warnings.len(),
+                    "blocking_violations": diff.new_blocking_violations,
+                    "warnings": diff.new_warnings,
+                    "preexisting_violations": diff.preexisting_violations,
+                    "resolved_count": diff.resolved_count,
+                    "latency_ms": diff.latency_ms
+                })
+            } else {
+                let report = crate::guard::RuleRunner::verify_with_policy(
+                    &code,
+                    crate::guard::RuleMask::ALL_RULES,
+                    &policy,
+                );
+                let mut formatted: Vec<String> = report
+                    .blocking_violations
+                    .iter()
+                    .map(crate::guard::GateFinding::format_message)
+                    .collect();
+                for w in &report.warnings {
+                    formatted.push(format!("[WARN] {}", w.format_message()));
+                }
+                let first = report.blocking_violations.first();
+                json!({
+                    "passed": report.passed,
+                    "policy": policy.profile.as_str(),
+                    "baseline_mode": false,
+                    "violation": first.map(|f| f.kind.to_string()),
+                    "detail": first.map(|f| f.detail.clone()),
+                    "violations": formatted,
+                    "violation_count": report.blocking_violations.len() + report.warnings.len(),
+                    "blocking_count": report.blocking_violations.len(),
+                    "warning_count": report.warnings.len(),
+                    "blocking_violations": report.blocking_violations,
+                    "warnings": report.warnings,
+                    "latency_ms": report.latency_ms
+                })
+            };
             json!({
                 "content": [{"type": "text", "text": serde_json::to_string_pretty(&result).unwrap_or_default()}]
             })

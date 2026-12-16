@@ -1,7 +1,7 @@
 {
   "name": "locus",
-  "version": "1.0.0",
-  "description": "> **Deterministic AST Safety Guard, High-Throughput Compound Pipelines, Bidirectional Intent & Contract Synthesizer, Polyglot Cross-Module Graph, and Zero-Dependency Model Context Protocol (MCP) Server in Pure Safe Rust.**",
+  "version": "2.7.6",
+  "description": "Deterministic AST Safety Guard, Symbolic Range Analysis, Polyglot Cross-Module Graph, and 33-Tool Model Context Protocol (MCP) Server in Safe Rust.",
   "main": "index.js",
   "directories": {
     "test": "tests"
@@ -19,7 +19,7 @@
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
+  "license": "BSL-1.1",
   "bugs": {
     "url": "https://github.com/ahmadshady747-create/LOCUS/issues"
   },

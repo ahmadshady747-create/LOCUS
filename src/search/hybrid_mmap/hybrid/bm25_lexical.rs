@@ -184,7 +184,7 @@ impl LexicalKeywordMatcher {
                     let doc_len = *self.doc_lengths.get(&symbol_id).unwrap_or(&1) as f32;
                     let tf_f32 = tf as f32;
                     let num = tf_f32 * (k1 + 1.0);
-                    let den = tf_f32 + k1 * (1.0 - b + b * (doc_len / avg_dl));
+                    let den = (tf_f32 + k1 * (1.0 - b + b * (doc_len / avg_dl))).max(f32::EPSILON);
                     let term_score = idf * (num / den);
 
                     *candidate_scores.entry(symbol_id).or_insert(0.0) += term_score;
