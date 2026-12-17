@@ -146,7 +146,11 @@ static RE_MATH_MAX: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 static RE_DOT_MAX: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"([a-zA-Z0-9_$]+)\s*\.\s*max\s*\(\s*([^,()]+)\s*\)").unwrap()
+    Regex::new(r"([a-zA-Z0-9_$]+|\))\s*\.\s*max\s*\(\s*([^,()]+)\s*\)").unwrap()
+});
+
+static RE_PY_MAX: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)(?:^|[^a-zA-Z0-9_.])max\s*\(\s*([^,()]+)\s*,\s*([^,()]+)\s*\)").unwrap()
 });
 
 static RE_MATH_SQRT_PLUS_C: LazyLock<Regex> = LazyLock::new(|| {
@@ -209,15 +213,43 @@ impl IntervalDomain {
             }
         }
 
-        // 3. Rust x.max(C) or C.max(x)
+        let is_positive_arg = |arg: &str| -> bool {
+            let a = arg.trim();
+            if a.contains("EPSILON") {
+                return true;
+            }
+            let num = a
+                .trim_end_matches("usize")
+                .trim_end_matches("isize")
+                .trim_end_matches("u128")
+                .trim_end_matches("i128")
+                .trim_end_matches("u64")
+                .trim_end_matches("i64")
+                .trim_end_matches("u32")
+                .trim_end_matches("i32")
+                .trim_end_matches("u16")
+                .trim_end_matches("i16")
+                .trim_end_matches("u8")
+                .trim_end_matches("i8")
+                .trim_end_matches("f64")
+                .trim_end_matches("f32")
+                .trim_end_matches('_');
+            num.parse::<f64>().map(|c| c > 0.0).unwrap_or(false)
+        };
+
+        // 3. Rust x.max(C) or (expr).max(C)
         if let Some(caps) = RE_DOT_MAX.captures(trimmed) {
             let arg = caps.get(2).map(|m| m.as_str().trim()).unwrap_or("");
-            if let Ok(c) = arg.parse::<f64>() {
-                if c > 0.0 {
-                    return true;
-                }
+            if is_positive_arg(arg) {
+                return true;
             }
-            if arg.contains("EPSILON") {
+        }
+
+        // 3b. Python max(C, x) or max(x, C)
+        if let Some(caps) = RE_PY_MAX.captures(trimmed) {
+            let arg1 = caps.get(1).map(|m| m.as_str().trim()).unwrap_or("");
+            let arg2 = caps.get(2).map(|m| m.as_str().trim()).unwrap_or("");
+            if is_positive_arg(arg1) || is_positive_arg(arg2) {
                 return true;
             }
         }
@@ -266,24 +298,31 @@ impl IntervalDomain {
             // Check if variable was bound to Math.max(C, ...) with C > 0
             for line in local_context.lines() {
                 let l = line.trim();
-                if (l.starts_with("let ") || l.starts_with("const ") || l.starts_with("var "))
+                let is_var_binding = l.starts_with("let ")
+                    || l.starts_with("const ")
+                    || l.starts_with("var ")
+                    || l.starts_with(&format!("{} =", var));
+                if is_var_binding
                     && l.contains(var)
-                    && (l.contains("Math.max") || l.contains(".max("))
+                    && (l.contains("Math.max") || l.contains(".max(") || l.contains("max("))
                 {
                     if let Some(caps) = RE_MATH_MAX.captures(l) {
                         let a1 = caps.get(1).map(|m| m.as_str().trim()).unwrap_or("");
                         let a2 = caps.get(2).map(|m| m.as_str().trim()).unwrap_or("");
-                        if a1.parse::<f64>().map(|v| v > 0.0).unwrap_or(false)
-                            || a2.parse::<f64>().map(|v| v > 0.0).unwrap_or(false)
-                            || a1.contains("EPSILON")
-                            || a2.contains("EPSILON")
-                        {
+                        if is_positive_arg(a1) || is_positive_arg(a2) {
                             return true;
                         }
                     }
                     if let Some(caps) = RE_DOT_MAX.captures(l) {
                         let a = caps.get(2).map(|m| m.as_str().trim()).unwrap_or("");
-                        if a.parse::<f64>().map(|v| v > 0.0).unwrap_or(false) || a.contains("EPSILON") {
+                        if is_positive_arg(a) {
+                            return true;
+                        }
+                    }
+                    if let Some(caps) = RE_PY_MAX.captures(l) {
+                        let a1 = caps.get(1).map(|m| m.as_str().trim()).unwrap_or("");
+                        let a2 = caps.get(2).map(|m| m.as_str().trim()).unwrap_or("");
+                        if is_positive_arg(a1) || is_positive_arg(a2) {
                             return true;
                         }
                     }

@@ -615,6 +615,7 @@ impl UniversalCstDriver for RustCstDriver {
                     ViolationKind::DivisionByZero => 2,
                     ViolationKind::ArrayOutOfBounds => 3,
                     ViolationKind::UnsafeUnwrap => 4,
+                    ViolationKind::UnsafeBlock => 32,
                     ViolationKind::ReDoSPattern => 5,
                     ViolationKind::UnbalancedDelimiters => 0,
                     _ => 0,

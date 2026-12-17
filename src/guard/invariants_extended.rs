@@ -88,6 +88,9 @@ pub struct InvariantsExtended;
 impl InvariantsExtended {
     /// Rule 11: SQL Injection check
     pub fn check_sql_injection(source: &str) -> Option<String> {
+        if !source.contains("${") && !source.contains("\"") && !source.contains("format!") {
+            return None;
+        }
         if let Some(m) = RE_SQL_RAW_CONCAT.find(source) {
             return Some(format!(
                 "Potential SQL injection: unparameterized query interpolation at: '{}'",
@@ -99,6 +102,9 @@ impl InvariantsExtended {
 
     /// Rule 12: Floating Promise check
     pub fn check_floating_promise(source: &str) -> Option<String> {
+        if !source.contains("fetch") && !source.contains("axios.") && !source.contains("db.") && !source.contains("Async") {
+            return None;
+        }
         if let Some(m) = RE_FLOATING_PROMISE.find(source) {
             return Some(format!(
                 "Floating unhandled promise detected (missing await, void, or .catch()): '{}'",
@@ -110,6 +116,9 @@ impl InvariantsExtended {
 
     /// Rule 13: React State Race check
     pub fn check_react_state_race(source: &str) -> Option<String> {
+        if !source.contains("set") || (!source.contains("for") && !source.contains("while")) {
+            return None;
+        }
         if let Some(m) = RE_REACT_STATE_RACE.find(source) {
             return Some(format!(
                 "React state race condition: non-functional setState inside loop or async scope: '{}'",
@@ -121,6 +130,9 @@ impl InvariantsExtended {
 
     /// Rule 14: Event Listener Leak check
     pub fn check_listener_leak(source: &str) -> Option<String> {
+        if !source.contains("useEffect") || !source.contains("addEventListener") {
+            return None;
+        }
         for cap in RE_USE_EFFECT_BLOCK.captures_iter(source) {
             if let Some(body_match) = cap.name("body") {
                 let body = body_match.as_str();
@@ -139,6 +151,9 @@ impl InvariantsExtended {
 
     /// Rule 15: Insecure Randomness check
     pub fn check_insecure_randomness(source: &str) -> Option<String> {
+        if !source.contains("Math.random") {
+            return None;
+        }
         if let Some(m) = RE_INSECURE_RANDOM.find(source) {
             return Some(format!(
                 "Insecure randomness: Math.random() used in security-sensitive context: '{}'",
@@ -156,6 +171,9 @@ impl InvariantsExtended {
 
     /// Rule 16: Path Traversal check
     pub fn check_path_traversal(source: &str) -> Option<String> {
+        if !source.contains("fs.") && !source.contains("path.") {
+            return None;
+        }
         if let Some(m) = RE_PATH_TRAVERSAL.find(source) {
             return Some(format!(
                 "Potential path traversal: direct user parameter concatenated into filesystem path: '{}'",
@@ -167,6 +185,9 @@ impl InvariantsExtended {
 
     /// Rule 17: Unbounded Memory Regex check
     pub fn check_unbounded_regex(source: &str) -> Option<String> {
+        if !source.contains(")+") && !source.contains(")*") {
+            return None;
+        }
         if let Some(m) = RE_UNBOUNDED_REGEX.find(source) {
             return Some(format!(
                 "Unbounded regex catastrophic backtracking risk: '{}'",
@@ -176,9 +197,29 @@ impl InvariantsExtended {
         None
     }
 
+    fn is_ignored_at(source: &str, offset: usize) -> bool {
+        if crate::guard::AstGuard::is_inside_block_comment_or_raw_string(source, offset) {
+            return true;
+        }
+        let line_start = source[..offset].rfind('\n').map(|p| p + 1).unwrap_or(0);
+        let line_prefix = &source[line_start..offset];
+        let trimmed = line_prefix.trim_start();
+        let is_rust = crate::guard::AstGuard::is_rust_source(source);
+        trimmed.starts_with("//")
+            || trimmed.starts_with('*')
+            || (!is_rust && trimmed.starts_with('#'))
+            || crate::guard::AstGuard::is_in_string_or_comment_prefix(line_prefix, is_rust)
+    }
+
     /// Rule 18: Dynamic Code Eval check
     pub fn check_dynamic_code_eval(source: &str) -> Option<String> {
-        if let Some(m) = RE_DYNAMIC_EVAL.find(source) {
+        if !source.contains("eval") && !source.contains("Function") {
+            return None;
+        }
+        for m in RE_DYNAMIC_EVAL.find_iter(source) {
+            if Self::is_ignored_at(source, m.start()) {
+                continue;
+            }
             return Some(format!(
                 "Forbidden dynamic code evaluation: '{}'",
                 m.as_str().trim()
@@ -189,6 +230,9 @@ impl InvariantsExtended {
 
     /// Rule 19: Untyped Union Access check
     pub fn check_untyped_union_access(source: &str) -> Option<String> {
+        if !source.contains("as ") || !source.contains("any") {
+            return None;
+        }
         if let Some(m) = RE_UNSAFE_AS_ANY.find(source) {
             return Some(format!(
                 "Unsafe dynamic type cast bypasses strict type safety: '{}'",
@@ -200,6 +244,9 @@ impl InvariantsExtended {
 
     /// Rule 20: Circular Reference Memory Leak check
     pub fn check_circular_mem_leak(source: &str) -> Option<String> {
+        if !source.contains("struct ") || (!source.contains("Rc") && !source.contains("Arc")) {
+            return None;
+        }
         if !source.contains("Weak") {
             if let Some(m) = RE_CIRCULAR_REF.find(source) {
                 return Some(format!(
@@ -213,6 +260,9 @@ impl InvariantsExtended {
 
     /// Rule 21: Async Cancellation Safety check
     pub fn check_async_cancellation_safety(source: &str) -> Option<String> {
+        if !source.contains("select!") || !source.contains(".await") {
+            return None;
+        }
         if let Some(m) = RE_ASYNC_CANCEL_MUTATION.find(source) {
             return Some(format!(
                 "Async cancellation safety violation: non-atomic state mutation across .await inside select branch: '{}'",
@@ -224,7 +274,10 @@ impl InvariantsExtended {
 
     /// Rule 22: Constant-Time Crypto check
     pub fn check_constant_time_crypto(source: &str) -> Option<String> {
-        if !source.contains("ConstantTimeEq") && !source.contains("timingSafeEqual") && !source.contains("constant_time_eq") {
+        if !source.contains("==") && !source.contains("!=") {
+            return None;
+        }
+        if !source.contains("ConstantTimeEq") && !source.contains("timingSafeEqual") && !source.contains("constant_time_eq") && !source.contains("compare_digest") {
             if let Some(m) = RE_VARIABLE_TIME_CRYPTO.find(source) {
                 return Some(format!(
                     "Variable-time comparison in security-sensitive crypto context (risk of timing side-channel attack): '{}' — use constant-time equality.",
@@ -237,6 +290,9 @@ impl InvariantsExtended {
 
     /// Rule 23: Exhaustive Enum Narrowing check
     pub fn check_exhaustive_enum_narrowing(source: &str) -> Option<String> {
+        if !source.contains("switch") {
+            return None;
+        }
         for cap in RE_SWITCH_NO_DEFAULT.captures_iter(source) {
             if let Some(body) = cap.name("body") {
                 let body_str = body.as_str();
@@ -250,8 +306,124 @@ impl InvariantsExtended {
         None
     }
 
+    /// Returns the byte span `(brace_start, brace_end)` of `fn main(...) { ... }` if present.
+    fn find_fn_main_body_span(source: &str) -> Option<(usize, usize)> {
+        let mut search_from = 0;
+        while let Some(rel) = source[search_from..].find("fn main(") {
+            let abs = search_from + rel;
+            let line_start = source[..abs].rfind('\n').map(|p| p + 1).unwrap_or(0);
+            let line_prefix = &source[line_start..abs];
+            if !crate::guard::AstGuard::is_in_string_or_comment_prefix(line_prefix, true) {
+                if let Some(brace_rel) = source[abs..].find('{') {
+                    let brace_start = abs + brace_rel;
+                    let bytes = source.as_bytes();
+                    let mut depth = 0i32;
+                    let mut i = brace_start;
+                    while i < bytes.len() {
+                        match bytes[i] {
+                            b'{' => depth += 1,
+                            b'}' => {
+                                depth -= 1;
+                                if depth == 0 {
+                                    return Some((brace_start, i));
+                                }
+                            }
+                            b'"' => {
+                                i += 1;
+                                while i < bytes.len() {
+                                    if bytes[i] == b'\\' {
+                                        i += 2;
+                                        continue;
+                                    }
+                                    if bytes[i] == b'"' {
+                                        break;
+                                    }
+                                    i += 1;
+                                }
+                            }
+                            b'/' if i + 1 < bytes.len() && bytes[i + 1] == b'/' => {
+                                while i < bytes.len() && bytes[i] != b'\n' {
+                                    i += 1;
+                                }
+                            }
+                            _ => {}
+                        }
+                        i += 1;
+                    }
+                    return Some((brace_start, bytes.len()));
+                }
+            }
+            search_from = abs + "fn main(".len();
+        }
+        None
+    }
+
     /// Rule 24: Resource Descriptor Leak check
+    /// Also catches abrupt `process::exit` / `process::abort` outside `fn main()`'s body span,
+    /// and deliberate destructor/memory leaks (`mem::forget`, `Box::leak`).
     pub fn check_resource_descriptor_leak(source: &str) -> Option<String> {
+        let is_rust = crate::guard::AstGuard::is_rust_source(source);
+        if source.contains("process::exit(") || source.contains("process::abort(") {
+            let main_span = Self::find_fn_main_body_span(source);
+            for pat in ["process::exit(", "process::abort("] {
+                let mut offset = 0;
+                while let Some(rel) = source[offset..].find(pat) {
+                    let abs = offset + rel;
+                    offset = abs + pat.len();
+                    let line_start = source[..abs].rfind('\n').map(|p| p + 1).unwrap_or(0);
+                    let line_prefix = &source[line_start..abs];
+                    let trimmed = line_prefix.trim_start();
+                    if trimmed.starts_with("//")
+                        || trimmed.starts_with('*')
+                        || trimmed.starts_with('#')
+                        || crate::guard::AstGuard::is_inside_block_comment_or_raw_string(source, abs)
+                        || crate::guard::AstGuard::is_in_string_or_comment_prefix(line_prefix, is_rust)
+                    {
+                        continue;
+                    }
+                    let inside_main = main_span
+                        .map(|(s, e)| abs >= s && abs <= e)
+                        .unwrap_or(false);
+                    if !inside_main {
+                        return Some(format!(
+                            "Abrupt `{}` outside `fn main()` skips destructors and leaks open resources at byte {}.",
+                            pat.trim_end_matches('('),
+                            abs
+                        ));
+                    }
+                }
+            }
+        }
+        if source.contains("mem::forget(")
+            || source.contains("Box::leak(")
+            || source.contains("ManuallyDrop::new(")
+        {
+            for pat in ["mem::forget(", "Box::leak(", "ManuallyDrop::new("] {
+                let mut offset = 0;
+                while let Some(rel) = source[offset..].find(pat) {
+                    let abs = offset + rel;
+                    offset = abs + pat.len();
+                    let line_start = source[..abs].rfind('\n').map(|p| p + 1).unwrap_or(0);
+                    let line_prefix = &source[line_start..abs];
+                    let trimmed = line_prefix.trim_start();
+                    if trimmed.starts_with("//")
+                        || trimmed.starts_with('*')
+                        || crate::guard::AstGuard::is_inside_block_comment_or_raw_string(source, abs)
+                        || crate::guard::AstGuard::is_in_string_or_comment_prefix(line_prefix, true)
+                    {
+                        continue;
+                    }
+                    return Some(format!(
+                        "Deliberate destructor/memory leak via `{}` at byte {} — resources or lock guards are never dropped.",
+                        pat.trim_end_matches('('),
+                        abs
+                    ));
+                }
+            }
+        }
+        if !source.contains("openSync") && !source.contains("createConnection") && !source.contains("tls.connect") {
+            return None;
+        }
         if !source.contains("close") && !source.contains("finally") && !source.contains(".end()") {
             if let Some(m) = RE_UNMANAGED_DESCRIPTOR.find(source) {
                 return Some(format!(
@@ -265,6 +437,9 @@ impl InvariantsExtended {
 
     /// Rule 25: SSRF Unsafe Fetch check
     pub fn check_ssrf_unsafe_fetch(source: &str) -> Option<String> {
+        if !source.contains("fetch") && !source.contains("axios.") && !source.contains("http.get") {
+            return None;
+        }
         if let Some(m) = RE_SSRF_UNSAFE.find(source) {
             return Some(format!(
                 "Potential SSRF vulnerability: outbound request targeting private network or unvalidated URL variable at: '{}'",
@@ -276,6 +451,9 @@ impl InvariantsExtended {
 
     /// Rule 26: Unbounded Channel Deadlock check
     pub fn check_unbounded_channel_deadlock(source: &str) -> Option<String> {
+        if !source.contains("mpsc") || !source.contains(".send") {
+            return None;
+        }
         if let Some(m) = RE_UNBOUNDED_CHANNEL.find(source) {
             return Some(format!(
                 "Unbounded channel deadlock risk: synchronous channel send in loop without consumer thread: '{}'",
@@ -287,7 +465,21 @@ impl InvariantsExtended {
 
     /// Rule 27: Prototype Pollution check
     pub fn check_prototype_pollution(source: &str) -> Option<String> {
-        if let Some(m) = RE_PROTOTYPE_POLLUTION.find(source) {
+        if !source.contains("__proto__") && !source.contains("prototype") && !source.contains("target[") {
+            return None;
+        }
+        if crate::guard::AstGuard::is_rust_source(source) {
+            return None;
+        }
+        // Python dicts have no JS prototype chain; skip `target[key] = source[key]` in Python unless __proto__/prototype is present.
+        let is_python = source.contains("def ") && !source.contains("function ") && !source.contains("const ") && !source.contains("let ");
+        if is_python && !source.contains("__proto__") && !source.contains("prototype") {
+            return None;
+        }
+        for m in RE_PROTOTYPE_POLLUTION.find_iter(source) {
+            if Self::is_ignored_at(source, m.start()) {
+                continue;
+            }
             return Some(format!(
                 "Potential Prototype Pollution: unvalidated property assignment allowing __proto__ overwrite at: '{}'",
                 m.as_str().trim()
@@ -298,6 +490,9 @@ impl InvariantsExtended {
 
     /// Rule 28: CORS Wildcard with Credentials check
     pub fn check_cors_wildcard_credentials(source: &str) -> Option<String> {
+        if !source.contains("Access-Control-Allow-Origin") && !source.contains("credentials") {
+            return None;
+        }
         if let Some(m) = RE_CORS_WILDCARD_CREDS.find(source) {
             return Some(format!(
                 "Insecure CORS configuration: Access-Control-Allow-Origin: * combined with credentials: true: '{}'",
@@ -309,6 +504,9 @@ impl InvariantsExtended {
 
     /// Rule 29: Hardcoded Key Entropy check
     pub fn check_hardcoded_key_entropy(source: &str) -> Option<String> {
+        if !source.contains("PRIVATE KEY") && !source.contains("sk_live_") && !source.contains("AKIA") && !source.contains("ghp_") {
+            return None;
+        }
         if let Some(m) = RE_HARDCODED_KEY.find(source) {
             return Some(format!(
                 "Hardcoded cryptographic secret/private key detected in source code: '{}'",
@@ -320,6 +518,9 @@ impl InvariantsExtended {
 
     /// Rule 30: Unchecked Arithmetic Overflow check
     pub fn check_unchecked_arithmetic_overflow(source: &str) -> Option<String> {
+        if !source.contains("+=") || (!source.contains("while") && !source.contains("loop")) {
+            return None;
+        }
         if let Some(m) = RE_UNCHECKED_OVERFLOW.find(source) {
             return Some(format!(
                 "Unchecked integer increment in unbounded loop risking arithmetic overflow panic: '{}'",
@@ -331,6 +532,9 @@ impl InvariantsExtended {
 
     /// Rule 31: Atomic State Mutation check
     pub fn check_atomic_state_mutation(source: &str) -> Option<String> {
+        if !source.contains("state.") || (!source.contains("setState") && !source.contains("Reducer")) {
+            return None;
+        }
         if let Some(m) = RE_MUTATING_STATE_STORE.find(source) {
             return Some(format!(
                 "Direct in-place state object mutation in store callback: '{}' — use immutable updates.",
@@ -342,11 +546,7 @@ impl InvariantsExtended {
 
     /// Run all 21 extended checks (Rules 11 to 31) and return first violation if any
     pub fn check_all(source: &str) -> Option<(ViolationKind, String)> {
-        let code = if let Some(idx) = source.find("#[cfg(test)]") {
-            &source[..idx]
-        } else {
-            source
-        };
+        let code = crate::guard::AstGuard::strip_cfg_test_module(source);
 
         // Rules 11..19
         if let Some(detail) = Self::check_sql_injection(code) {

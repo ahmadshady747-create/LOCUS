@@ -53,7 +53,10 @@ pub use formal::{
     SemanticSolver, WeakestPreconditionEngine,
 };
 pub use graph::SymbolGraph;
-pub use guard::{AstGuard, InvariantsExtended, RuleMask, RuleRunner};
+pub use guard::{
+    AstGuard, DiffGateReport, GateFinding, GatePolicy, GateProfile, GateReport,
+    InvariantsExtended, RuleMask, RuleRunner, RuleSeverity,
+};
 pub use hud::{TelemetryCollector, TelemetrySnapshot, TerminalHudRenderer};
 pub use intent::{
     AmbiguityEntropyCalculator, AmbiguityScore, AmbiguousTarget, ArchitecturalChoice,
@@ -106,7 +109,7 @@ pub use semantic::{
     SemanticReport, SemanticRule, SemanticSarifBridge, SemanticViolation, ViolationLocation,
     ViolationSeverity,
 };
-pub use slice::{ContextSlicer, IntentSlice};
+pub use slice::{ContextMode, ContextSlicer, IntentSlice, PreparedContext, RankedSymbol, DEFAULT_CONTEXT_TOKEN_BUDGET};
 pub use swarm::{
     AgentId, AgentRole, AgentShadowBuffer, BufferId, ChannelError, ChannelStats, ConsensusStatus,
     DagError, ExecutionDag, MessageId, OccError, OccLockState, OccValidationEngine,

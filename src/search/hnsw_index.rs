@@ -287,7 +287,7 @@ impl HnswIndex {
 
         self.search_layer_with_scratch(q_slice, 0, top_k * 2, scratch);
 
-        let dim_factor = (self.dim as f32) * 127.0 * 127.0;
+        let dim_factor = ((self.dim as f32) * 127.0 * 127.0).max(1.0);
         let count = scratch.results.len().min(top_k);
         for i in 0..count {
             let c = &scratch.results[i];

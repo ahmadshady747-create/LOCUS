@@ -162,7 +162,7 @@ dependencies = [
 
 [[package]]
 name = "locus-engine"
-version = "2.5.1"
+version = "2.7.6"
 dependencies = [
  "chrono",
  "parking_lot",

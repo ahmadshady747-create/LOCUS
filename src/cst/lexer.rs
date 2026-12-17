@@ -144,7 +144,12 @@ pub fn tokenize(source: &str) -> Vec<(SyntaxKind, &str)> {
             i += 1;
             while i < len {
                 if bytes[i] == b'\\' {
-                    i += 2;
+                    let step = if i + 1 < len {
+                        1 + source[i + 1..].chars().next().map(|c| c.len_utf8()).unwrap_or(1)
+                    } else {
+                        1
+                    };
+                    i = (i + step).min(len);
                     continue;
                 }
                 if bytes[i] == quote {
@@ -179,7 +184,12 @@ pub fn tokenize(source: &str) -> Vec<(SyntaxKind, &str)> {
                 i += 1;
                 while i < len {
                     if bytes[i] == b'\\' {
-                        i += 2;
+                        let step = if i + 1 < len {
+                            1 + source[i + 1..].chars().next().map(|c| c.len_utf8()).unwrap_or(1)
+                        } else {
+                            1
+                        };
+                        i = (i + step).min(len);
                         continue;
                     }
                     if bytes[i] == b'\'' {
@@ -460,8 +470,13 @@ pub fn tokenize(source: &str) -> Vec<(SyntaxKind, &str)> {
             continue;
         }
 
-        // 11. Fallback single byte
-        i += 1;
+        // 11. Fallback single UTF-8 scalar value (never slices mid-character)
+        let ch_len = source[start..]
+            .chars()
+            .next()
+            .map(|c| c.len_utf8())
+            .unwrap_or(1);
+        i = (start + ch_len).min(len);
         tokens.push((SyntaxKind::Ident, &source[start..i]));
     }
 

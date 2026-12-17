@@ -22,7 +22,11 @@ use crate::types::{
 // ---------------------------------------------------------------------------
 
 static RE_TAINT_SOURCE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r#"(?i)\b(?:let|const|var|mut)\s+([a-zA-Z0-9_$]+)\s*=\s*(?:req(?:\?|\.)(?:params|query|body|headers)|params\.|query\.|userInput|user_input|user_path|file_param|raw_input|client_target|input_data|process\.env|import\.meta\.env)"#).unwrap()
+    Regex::new(r#"(?i)\b(?:(?:let|const|var|mut)\s+)?([a-zA-Z0-9_$]+)\s*=\s*(?:req(?:\?|\.)(?:params|query|body|headers)|request\.(?:args|form|json|values)|params\.|query\.|userInput|user_input|user_path|file_param|raw_input|client_target|input_data|process\.env|import\.meta\.env)"#).unwrap()
+});
+
+static RE_DIRECT_TAINT_EXPR: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r#"(?i)\b(?:req(?:\?|\.)(?:params|query|body|headers)|request\.(?:args|form|json|values)|userInput|user_input|user_path|file_param|raw_input)\b"#).unwrap()
 });
 
 static RE_SENSITIVE_SINK: LazyLock<Regex> = LazyLock::new(|| {
@@ -39,6 +43,10 @@ static RE_CALL_INVOCATION: LazyLock<Regex> = LazyLock::new(|| {
 
 static RE_ASSIGNMENT: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r#"\b(?:let|const|var|mut)?\s*([a-zA-Z0-9_$]+)\s*=\s*(?:await\s+)?([^;]+);"#).unwrap()
+});
+
+static RE_DESTRUCTURE_ASSIGN: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r#"\b(?:const|let|var)\s*\{\s*([^}]+)\s*\}\s*=\s*(?:await\s+)?([^;]+);"#).unwrap()
 });
 
 static RE_RETURN_STMT: LazyLock<Regex> = LazyLock::new(|| {
@@ -186,6 +194,8 @@ impl DataFlowTracker {
         let mut graph = CallGraph::new();
         let mut function_params: HashMap<String, (String, Vec<String>)> = HashMap::new(); // func_name -> (file, param_names)
         let mut func_param_nodes: HashMap<(String, String), usize> = HashMap::new(); // (func_name, param_name) -> node_id
+        let mut func_return_nodes: HashMap<String, Vec<usize>> = HashMap::new(); // func_name -> Vec<return_node_id>
+        let mut call_return_bindings: Vec<(usize, String)> = Vec::new(); // (target_var_node_id, callee_name)
         let mut var_nodes: HashMap<(String, String, String), usize> = HashMap::new(); // (file, symbol, var_name) -> node_id
 
         // Phase 1: Function signatures and parameter registration
@@ -233,6 +243,14 @@ impl DataFlowTracker {
 
             for (line_idx, line) in file.staged_content.lines().enumerate() {
                 let line_num = line_idx + 1;
+                let trimmed_line = line.trim_start();
+                // Never treat commented-out sanitizer calls or assignments as live code.
+                if trimmed_line.starts_with("//")
+                    || trimmed_line.starts_with('#')
+                    || trimmed_line.starts_with('*')
+                {
+                    continue;
+                }
 
                 if let Some(fn_cap) = RE_FUNCTION_DEF.captures(line) {
                     if let Some(fn_name) = fn_cap.get(1) {
@@ -334,6 +352,56 @@ impl DataFlowTracker {
                             }
                         }
                     }
+                } else if let Some(destr_cap) = RE_DESTRUCTURE_ASSIGN.captures(line) {
+                    // Destructured assignment: `const { q } = get_input(req);` or `const { q: alias } = obj;`
+                    if let (Some(fields_m), Some(expr_m)) = (destr_cap.get(1), destr_cap.get(2)) {
+                        let expr_str = expr_m.as_str().trim();
+                        let callee_opt = RE_CALL_INVOCATION
+                            .captures(expr_str)
+                            .and_then(|c| c.get(1))
+                            .map(|m| m.as_str().trim().to_string())
+                            .filter(|cname| function_params.contains_key(cname));
+
+                        for part in fields_m.as_str().split(',') {
+                            let binding = part
+                                .split(':')
+                                .last()
+                                .unwrap_or("")
+                                .split('=')
+                                .next()
+                                .unwrap_or("")
+                                .trim();
+                            if binding.is_empty()
+                                || !binding.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '$')
+                            {
+                                continue;
+                            }
+                            let target_var = binding.to_string();
+                            let target_node = *var_nodes
+                                .entry((file.path.clone(), current_symbol.clone(), target_var.clone()))
+                                .or_insert_with(|| {
+                                    graph.add_node(
+                                        &file.path,
+                                        &current_symbol,
+                                        &target_var,
+                                        line_num,
+                                        NodeKind::LocalVar,
+                                    )
+                                });
+                            if let Some(ref cname) = callee_opt {
+                                call_return_bindings.push((target_node, cname.clone()));
+                            }
+                            for (&(ref f, ref s, ref src_v), &src_node) in &var_nodes {
+                                if f == &file.path
+                                    && s == &current_symbol
+                                    && src_v != &target_var
+                                    && expr_str.contains(src_v.as_str())
+                                {
+                                    graph.add_edge(src_node, target_node, EdgeKind::Assign);
+                                }
+                            }
+                        }
+                    }
                 } else if let Some(assign_cap) = RE_ASSIGNMENT.captures(line) {
                     // Standard Local Variable Assignment: let target = expr;
                     if let (Some(target), Some(expr)) = (assign_cap.get(1), assign_cap.get(2)) {
@@ -351,6 +419,16 @@ impl DataFlowTracker {
                                     NodeKind::LocalVar,
                                 )
                             });
+
+                        // Check if expr invokes a known function so we can link its return value
+                        if let Some(call_cap) = RE_CALL_INVOCATION.captures(expr_str) {
+                            if let Some(callee) = call_cap.get(1) {
+                                let cname = callee.as_str().trim();
+                                if function_params.contains_key(cname) {
+                                    call_return_bindings.push((target_node, cname.to_string()));
+                                }
+                            }
+                        }
 
                         // Check if expr references another var
                         for (&(ref f, ref s, ref src_v), &src_node) in &var_nodes {
@@ -414,12 +492,34 @@ impl DataFlowTracker {
                             },
                         );
 
+                        func_return_nodes
+                            .entry(current_symbol.clone())
+                            .or_default()
+                            .push(ret_node);
                         if let Some(&src_node) = var_nodes.get(&(
                             file.path.clone(),
                             current_symbol.clone(),
                             ret_var.clone(),
                         )) {
                             graph.add_edge(src_node, ret_node, EdgeKind::ReturnTransfer);
+                        } else if let Some(call_cap) = RE_CALL_INVOCATION.captures(&ret_var) {
+                            // Direct return of another function call: `return get_input(req);`
+                            if let Some(callee) = call_cap.get(1) {
+                                let cname = callee.as_str().trim();
+                                if function_params.contains_key(cname) {
+                                    call_return_bindings.push((ret_node, cname.to_string()));
+                                }
+                            }
+                        } else {
+                            // Object literal or compound return: `return { q: raw };`
+                            for (&(ref f, ref s, ref src_v), &src_node) in &var_nodes {
+                                if f == &file.path
+                                    && s == &current_symbol
+                                    && ret_var.contains(src_v.as_str())
+                                {
+                                    graph.add_edge(src_node, ret_node, EdgeKind::ReturnTransfer);
+                                }
+                            }
                         }
                     }
                 }
@@ -439,7 +539,18 @@ impl DataFlowTracker {
                             },
                         );
 
-                        if let Some(&src_node) = var_nodes.get(&(
+                        if let Some(direct_m) = RE_DIRECT_TAINT_EXPR.find(line) {
+                            // Direct pass-through of tainted input to sink without intermediate binding
+                            // (e.g. `db.execute(req.query.sql)` or `eval(req.body.code)`).
+                            let direct_src = graph.add_node(
+                                &file.path,
+                                &current_symbol,
+                                direct_m.as_str(),
+                                line_num,
+                                NodeKind::Source(TaintKind::UnvalidatedInput),
+                            );
+                            graph.add_edge(direct_src, sink_node, EdgeKind::Assign);
+                        } else if let Some(&src_node) = var_nodes.get(&(
                             file.path.clone(),
                             current_symbol.clone(),
                             sink_arg.clone(),
@@ -447,6 +558,15 @@ impl DataFlowTracker {
                             graph.add_edge(src_node, sink_node, EdgeKind::Assign);
                         }
                     }
+                }
+            }
+        }
+
+        // Phase 2b: Link function return nodes to caller assignment targets
+        for (target_node, callee_name) in call_return_bindings {
+            if let Some(ret_nodes) = func_return_nodes.get(&callee_name) {
+                for &ret_node in ret_nodes {
+                    graph.add_edge(ret_node, target_node, EdgeKind::ReturnTransfer);
                 }
             }
         }

@@ -39,9 +39,11 @@ impl HybridMatcher {
                 continue;
             }
             let hash = fnv1a_64(word.as_bytes());
-            let dim_idx = (hash as usize) % DEFAULT_DIM;
+            let dim_idx = (hash as usize) % arr.len().max(1);
             let weight = (100 / ((word_idx + 1).min(10))) as i8;
-            arr[dim_idx] = arr[dim_idx].saturating_add(weight);
+            if dim_idx < arr.len() {
+                arr[dim_idx] = arr[dim_idx].saturating_add(weight);
+            }
             word_idx += 1;
         }
 

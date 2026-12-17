@@ -108,6 +108,25 @@ impl WorkspaceTransaction {
         let start = Instant::now();
         let total_staged = self.buffer.len();
 
+        if matches!(
+            self.status,
+            TransactionStatus::Committed | TransactionStatus::RolledBack
+        ) {
+            let latency_ms = start.elapsed().as_secs_f64() * 1000.0;
+            return TransactionReport {
+                tx_id: self.id.clone(),
+                status: self.status.clone(),
+                total_staged_files: total_staged,
+                passed_verification: false,
+                violations: vec![format!(
+                    "Cannot commit a closed transaction (status: {:?})",
+                    self.status
+                )],
+                committed_files: Vec::new(),
+                latency_ms,
+            };
+        }
+
         if self.buffer.is_empty() {
             let latency_ms = start.elapsed().as_secs_f64() * 1000.0;
             self.status = TransactionStatus::Committed;
@@ -149,8 +168,11 @@ impl WorkspaceTransaction {
             }
 
             if let Err(e) = fs::write(p, &file.staged_content) {
-                // If I/O fails during write, perform rollback of already written files
-                self.rollback_written(&committed_files);
+                // If I/O fails during write, restore already written files AND the failed target
+                // in case of partial write/truncation.
+                let mut to_restore = committed_files.clone();
+                to_restore.push(file.path.clone());
+                self.rollback_written(&to_restore);
                 self.status = TransactionStatus::Failed(format!(
                     "Disk write error on '{}': {}",
                     file.path, e
@@ -187,6 +209,20 @@ impl WorkspaceTransaction {
     pub fn rollback(&mut self) -> TransactionReport {
         let start = Instant::now();
         let total_staged = self.buffer.len();
+        if matches!(self.status, TransactionStatus::Committed) {
+            let latency_ms = start.elapsed().as_secs_f64() * 1000.0;
+            return TransactionReport {
+                tx_id: self.id.clone(),
+                status: self.status.clone(),
+                total_staged_files: total_staged,
+                passed_verification: false,
+                violations: vec![
+                    "Cannot rollback an already committed transaction".to_string()
+                ],
+                committed_files: Vec::new(),
+                latency_ms,
+            };
+        }
         self.buffer.clear();
         self.status = TransactionStatus::RolledBack;
         let latency_ms = start.elapsed().as_secs_f64() * 1000.0;

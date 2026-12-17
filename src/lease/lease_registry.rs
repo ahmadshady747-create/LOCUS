@@ -91,11 +91,11 @@ impl LeaseRegistry {
         LeaseStatus::Acquired(lease)
     }
 
-    /// Renew an existing lease by lease ID.
+    /// Renew an existing active (non-expired) lease by lease ID.
     pub fn renew(&self, lease_id: &str, agent_id: &str, extension_ms: u64) -> LeaseStatus {
         let now = LeaseBroker::current_time_ms();
         let mut by_fqn = self.leases_by_fqn.write();
-        let by_id = self.fqn_by_lease_id.read();
+        let mut by_id = self.fqn_by_lease_id.write();
 
         let fqn = match by_id.get(lease_id) {
             Some(f) => f.clone(),
@@ -103,6 +103,11 @@ impl LeaseRegistry {
         };
 
         if let Some(existing) = by_fqn.get_mut(&fqn) {
+            if existing.is_expired(now) {
+                by_id.remove(lease_id);
+                by_fqn.remove(&fqn);
+                return LeaseStatus::NotFound;
+            }
             if existing.holder_agent_id == agent_id {
                 existing.expires_at_ms = now + extension_ms;
                 existing.ttl_ms = extension_ms;
@@ -119,23 +124,32 @@ impl LeaseRegistry {
         LeaseStatus::NotFound
     }
 
-    /// Release an active lease by lease ID.
+    /// Release an active lease by lease ID (only by the current holder).
     pub fn release(&self, lease_id: &str, agent_id: &str) -> LeaseStatus {
+        let now = LeaseBroker::current_time_ms();
         let mut by_fqn = self.leases_by_fqn.write();
         let mut by_id = self.fqn_by_lease_id.write();
 
-        let fqn = match by_id.remove(lease_id) {
-            Some(f) => f,
+        let fqn = match by_id.get(lease_id) {
+            Some(f) => f.clone(),
             None => return LeaseStatus::NotFound,
         };
 
         if let Some(existing) = by_fqn.get(&fqn) {
             if existing.holder_agent_id == agent_id {
+                by_id.remove(lease_id);
                 by_fqn.remove(&fqn);
                 return LeaseStatus::Released;
+            } else {
+                return LeaseStatus::Conflict {
+                    fqn: fqn.clone(),
+                    current_holder: existing.holder_agent_id.clone(),
+                    remaining_ttl_ms: existing.remaining_ttl_ms(now),
+                };
             }
         }
 
+        by_id.remove(lease_id);
         LeaseStatus::NotFound
     }
 
