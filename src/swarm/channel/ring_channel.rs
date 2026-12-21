@@ -82,7 +82,11 @@ impl SwarmRingChannel {
     }
 
     /// Sends a message with a timeout.
-    pub fn send_timeout(&self, message: SwarmMessage, timeout: Duration) -> Result<(), ChannelError> {
+    pub fn send_timeout(
+        &self,
+        message: SwarmMessage,
+        timeout: Duration,
+    ) -> Result<(), ChannelError> {
         let mut buf = self.inner.buffer.lock();
         if buf.len() >= self.inner.capacity {
             let wait_res = self.inner.not_full.wait_for(&mut buf, timeout);

@@ -7,9 +7,7 @@
 
 use locus_engine::guard::AstGuard;
 use locus_engine::release::{AuditGateConfig, AuditVerdict, ReleaseAuditGate};
-use locus_engine::sarif::{
-    SarifLevel, SarifReportGenerator, SARIF_SCHEMA_URI, SARIF_VERSION,
-};
+use locus_engine::sarif::{SarifLevel, SarifReportGenerator, SARIF_SCHEMA_URI, SARIF_VERSION};
 use locus_engine::types::ViolationKind;
 use std::time::Instant;
 
@@ -62,7 +60,10 @@ fn test_oasis_sarif_v2_1_0_schema_field_conformance() {
     let loc1 = &r1.locations[0].physical_location.as_ref().unwrap();
     assert_eq!(loc1.artifact_location.uri, "src/core/alloc.rs");
     assert_eq!(loc1.region.as_ref().unwrap().start_line, Some(15));
-    assert_eq!(loc1.region.as_ref().unwrap().snippet.as_ref().unwrap().text, "items[idx]");
+    assert_eq!(
+        loc1.region.as_ref().unwrap().snippet.as_ref().unwrap().text,
+        "items[idx]"
+    );
 
     let r2 = &run.results[1];
     assert_eq!(r2.rule_id, "LOCUS011");

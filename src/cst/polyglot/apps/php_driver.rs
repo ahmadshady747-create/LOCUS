@@ -8,7 +8,9 @@
 use crate::cst::polyglot::apps::dataflow::{DataflowReport, DataflowTracker};
 use crate::cst::polyglot::drivers::PhpCstDriver;
 use crate::cst::polyglot::traits::UniversalCstDriver;
-use crate::cst::polyglot::types::{ControlFlowGraph, CstParseError, GreenTreeRoot, InvariantBitset, LanguageId};
+use crate::cst::polyglot::types::{
+    ControlFlowGraph, CstParseError, GreenTreeRoot, InvariantBitset, LanguageId,
+};
 use crate::types::{Language, ResolvedSymbol};
 
 /// High-performance, lossless CST Driver for PHP.

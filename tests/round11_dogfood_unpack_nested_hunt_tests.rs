@@ -312,19 +312,29 @@ function f(xs, ys) {
 fn test_round11_python_unstarred_tuple_unpack_and_js_parity() {
     // Unguarded single-line & multi-line Python tuple unpack -> flagged
     assert!(
-        has_violation("def f(xs): a, b = xs; return b\n", ViolationKind::ArrayOutOfBounds),
+        has_violation(
+            "def f(xs): a, b = xs; return b\n",
+            ViolationKind::ArrayOutOfBounds
+        ),
         "single-line unguarded Python tuple unpack must be flagged"
     );
     assert!(
-        has_violation("def f(xs):\n    a, b = xs\n    return b\n", ViolationKind::ArrayOutOfBounds),
+        has_violation(
+            "def f(xs):\n    a, b = xs\n    return b\n",
+            ViolationKind::ArrayOutOfBounds
+        ),
         "multi-line unguarded Python tuple unpack must be flagged"
     );
 
     // Guarded Python tuple unpack -> passes
-    let ok_ge = "def f(xs):\n    if len(xs) >= 2:\n        a, b = xs\n        return b\n    return None\n";
-    let ok_eq = "def f(xs):\n    if len(xs) == 2:\n        a, b = xs\n        return b\n    return None\n";
-    let ok_early = "def f(xs):\n    if len(xs) < 2:\n        return None\n    a, b = xs\n    return b\n";
-    let ok_ne_early = "def f(xs):\n    if len(xs) != 2:\n        return None\n    a, b = xs\n    return b\n";
+    let ok_ge =
+        "def f(xs):\n    if len(xs) >= 2:\n        a, b = xs\n        return b\n    return None\n";
+    let ok_eq =
+        "def f(xs):\n    if len(xs) == 2:\n        a, b = xs\n        return b\n    return None\n";
+    let ok_early =
+        "def f(xs):\n    if len(xs) < 2:\n        return None\n    a, b = xs\n    return b\n";
+    let ok_ne_early =
+        "def f(xs):\n    if len(xs) != 2:\n        return None\n    a, b = xs\n    return b\n";
     let ok_try_val = "def f(xs):\n    try:\n        a, b = xs\n        return b\n    except ValueError:\n        return None\n";
     let ok_lit = "def f():\n    xs = [1, 2]\n    a, b = xs\n    return b\n";
     for (name, code) in [
@@ -346,7 +356,8 @@ fn test_round11_python_unstarred_tuple_unpack_and_js_parity() {
     let bad_short = "def f(xs):\n    if len(xs) >= 1:\n        a, b = xs\n        return b\n";
     let bad_wrong = "def f(xs, ys):\n    if len(ys) >= 2:\n        a, b = xs\n        return b\n";
     let bad_mut = "def f(xs):\n    if len(xs) >= 2:\n        xs.clear()\n        a, b = xs\n        return b\n";
-    let bad_val_idx = "def f(xs):\n    try:\n        return xs[0]\n    except ValueError:\n        return None\n";
+    let bad_val_idx =
+        "def f(xs):\n    try:\n        return xs[0]\n    except ValueError:\n        return None\n";
     for (name, code) in [
         ("insufficient", bad_short),
         ("wrong_var", bad_wrong),
@@ -368,55 +379,94 @@ fn test_round11_python_unstarred_tuple_unpack_and_js_parity() {
     );
 
     // JS/Python parity
-    assert!(has_violation("function f(xs) { const [a, b] = xs; return b; }\n", ViolationKind::ArrayOutOfBounds));
-    assert!(!has_violation("function f(xs) { if (xs.length >= 2) { const [a, b] = xs; return b; } return 0; }\n", ViolationKind::ArrayOutOfBounds));
-    assert!(has_violation("function f(xs) { if (xs.length >= 1) { const [a, b] = xs; return b; } return 0; }\n", ViolationKind::ArrayOutOfBounds));
+    assert!(has_violation(
+        "function f(xs) { const [a, b] = xs; return b; }\n",
+        ViolationKind::ArrayOutOfBounds
+    ));
+    assert!(!has_violation(
+        "function f(xs) { if (xs.length >= 2) { const [a, b] = xs; return b; } return 0; }\n",
+        ViolationKind::ArrayOutOfBounds
+    ));
+    assert!(has_violation(
+        "function f(xs) { if (xs.length >= 1) { const [a, b] = xs; return b; } return 0; }\n",
+        ViolationKind::ArrayOutOfBounds
+    ));
 }
 
 #[test]
 fn test_round11_hunt_python_pop_and_negative_index() {
     // Python negative indexing
     assert!(
-        has_violation("def f(xs):\n    return xs[-1]\n", ViolationKind::ArrayOutOfBounds),
+        has_violation(
+            "def f(xs):\n    return xs[-1]\n",
+            ViolationKind::ArrayOutOfBounds
+        ),
         "unguarded Python xs[-1] must be flagged"
     );
     assert!(
-        !has_violation("def f(xs):\n    if xs:\n        return xs[-1]\n    return None\n", ViolationKind::ArrayOutOfBounds),
+        !has_violation(
+            "def f(xs):\n    if xs:\n        return xs[-1]\n    return None\n",
+            ViolationKind::ArrayOutOfBounds
+        ),
         "guarded Python xs[-1] must pass"
     );
 
     // Python `.pop()` on possibly-empty list
     assert!(
-        has_violation("def f(xs):\n    return xs.pop()\n", ViolationKind::ArrayOutOfBounds),
+        has_violation(
+            "def f(xs):\n    return xs.pop()\n",
+            ViolationKind::ArrayOutOfBounds
+        ),
         "unguarded Python xs.pop() must be flagged"
     );
     assert!(
-        has_violation("def f(xs):\n    return xs.pop(0)\n", ViolationKind::ArrayOutOfBounds),
+        has_violation(
+            "def f(xs):\n    return xs.pop(0)\n",
+            ViolationKind::ArrayOutOfBounds
+        ),
         "unguarded Python xs.pop(0) must be flagged"
     );
     assert!(
-        !has_violation("def f(xs):\n    if xs:\n        return xs.pop()\n    return None\n", ViolationKind::ArrayOutOfBounds),
+        !has_violation(
+            "def f(xs):\n    if xs:\n        return xs.pop()\n    return None\n",
+            ViolationKind::ArrayOutOfBounds
+        ),
         "if xs: xs.pop() must pass"
     );
     assert!(
-        !has_violation("def f(xs):\n    while xs:\n        x = xs.pop()\n    return 0\n", ViolationKind::ArrayOutOfBounds),
+        !has_violation(
+            "def f(xs):\n    while xs:\n        x = xs.pop()\n    return 0\n",
+            ViolationKind::ArrayOutOfBounds
+        ),
         "while xs: xs.pop() must pass"
     );
     assert!(
-        has_violation("def f(xs, ys):\n    if ys:\n        return xs.pop()\n    return None\n", ViolationKind::ArrayOutOfBounds),
+        has_violation(
+            "def f(xs, ys):\n    if ys:\n        return xs.pop()\n    return None\n",
+            ViolationKind::ArrayOutOfBounds
+        ),
         "wrong-variable guard for Python xs.pop() must be flagged"
     );
     // Dict `.pop(k, default)` and Rust/JS `.pop()` are safe
     assert!(
-        !has_violation("def f(d):\n    return d.pop('k', None)\n", ViolationKind::ArrayOutOfBounds),
+        !has_violation(
+            "def f(d):\n    return d.pop('k', None)\n",
+            ViolationKind::ArrayOutOfBounds
+        ),
         "Python dict d.pop('k', None) must pass"
     );
     assert!(
-        !has_violation("pub fn f(v: &mut Vec<i32>) -> Option<i32> { v.pop() }\n", ViolationKind::ArrayOutOfBounds),
+        !has_violation(
+            "pub fn f(v: &mut Vec<i32>) -> Option<i32> { v.pop() }\n",
+            ViolationKind::ArrayOutOfBounds
+        ),
         "Rust Vec::pop() returns Option and must pass"
     );
     assert!(
-        !has_violation("function f(xs) { return xs.pop(); }\n", ViolationKind::ArrayOutOfBounds),
+        !has_violation(
+            "function f(xs) { return xs.pop(); }\n",
+            ViolationKind::ArrayOutOfBounds
+        ),
         "JS Array.pop() returns undefined and must pass"
     );
 }
@@ -455,36 +505,57 @@ pub fn bad_off(xs: &mut Vec<i32>, i: usize) -> i32 {
 
     // JS optional chaining `xs?.[0]` (flags without length guard or `??`; passes with either)
     assert!(
-        has_violation("function f(xs) { return xs?.[0]; }\n", ViolationKind::ArrayOutOfBounds),
+        has_violation(
+            "function f(xs) { return xs?.[0]; }\n",
+            ViolationKind::ArrayOutOfBounds
+        ),
         "unguarded JS xs?.[0] without ?? fallback must be flagged"
     );
     assert!(
-        !has_violation("function f(xs) { return xs?.[0] ?? 0; }\n", ViolationKind::ArrayOutOfBounds),
+        !has_violation(
+            "function f(xs) { return xs?.[0] ?? 0; }\n",
+            ViolationKind::ArrayOutOfBounds
+        ),
         "JS xs?.[0] ?? 0 with explicit nullish fallback must pass"
     );
     assert!(
-        !has_violation("function f(xs) { if (xs.length) return xs?.[0]; return 0; }\n", ViolationKind::ArrayOutOfBounds),
+        !has_violation(
+            "function f(xs) { if (xs.length) return xs?.[0]; return 0; }\n",
+            ViolationKind::ArrayOutOfBounds
+        ),
         "length-guarded JS xs?.[0] must pass"
     );
     // JS `.at(0)` is treated as an explicit bounds-safe accessor (like Rust `.get(0)`)
     assert!(
-        !has_violation("function f(xs) { return xs.at(0); }\n", ViolationKind::ArrayOutOfBounds),
+        !has_violation(
+            "function f(xs) { return xs.at(0); }\n",
+            ViolationKind::ArrayOutOfBounds
+        ),
         "JS xs.at(0) explicit safe accessor passes (documented design choice)"
     );
 
     // Macro-wrapped indexing and unwrap
     assert!(
-        has_violation("pub fn f(xs: &[i32]) { println!(\"{}\", xs[0]); }\n", ViolationKind::ArrayOutOfBounds),
+        has_violation(
+            "pub fn f(xs: &[i32]) { println!(\"{}\", xs[0]); }\n",
+            ViolationKind::ArrayOutOfBounds
+        ),
         "macro-wrapped xs[0] inside println! must be flagged"
     );
     assert!(
-        has_violation("pub fn g(x: Option<i32>) -> String { format!(\"{}\", x.unwrap()) }\n", ViolationKind::UnsafeUnwrap),
+        has_violation(
+            "pub fn g(x: Option<i32>) -> String { format!(\"{}\", x.unwrap()) }\n",
+            ViolationKind::UnsafeUnwrap
+        ),
         "macro-wrapped x.unwrap() inside format! must be flagged"
     );
 
     // Split tokens across lines
     assert!(
-        has_violation("pub fn f(xs: &[i32]) -> i32 { xs\n[0] }\n", ViolationKind::ArrayOutOfBounds),
+        has_violation(
+            "pub fn f(xs: &[i32]) -> i32 { xs\n[0] }\n",
+            ViolationKind::ArrayOutOfBounds
+        ),
         "split-line xs\\n[0] must be flagged"
     );
 }

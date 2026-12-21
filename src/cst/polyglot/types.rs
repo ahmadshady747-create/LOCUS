@@ -583,13 +583,41 @@ pub trait IntoBitIndex {
     fn into_bit_index(self) -> usize;
 }
 
-impl IntoBitIndex for u8 { fn into_bit_index(self) -> usize { self as usize } }
-impl IntoBitIndex for u16 { fn into_bit_index(self) -> usize { self as usize } }
-impl IntoBitIndex for u32 { fn into_bit_index(self) -> usize { self as usize } }
-impl IntoBitIndex for u64 { fn into_bit_index(self) -> usize { self as usize } }
-impl IntoBitIndex for usize { fn into_bit_index(self) -> usize { self } }
-impl IntoBitIndex for i32 { fn into_bit_index(self) -> usize { self.max(0) as usize } }
-impl IntoBitIndex for i64 { fn into_bit_index(self) -> usize { self.max(0) as usize } }
+impl IntoBitIndex for u8 {
+    fn into_bit_index(self) -> usize {
+        self as usize
+    }
+}
+impl IntoBitIndex for u16 {
+    fn into_bit_index(self) -> usize {
+        self as usize
+    }
+}
+impl IntoBitIndex for u32 {
+    fn into_bit_index(self) -> usize {
+        self as usize
+    }
+}
+impl IntoBitIndex for u64 {
+    fn into_bit_index(self) -> usize {
+        self as usize
+    }
+}
+impl IntoBitIndex for usize {
+    fn into_bit_index(self) -> usize {
+        self
+    }
+}
+impl IntoBitIndex for i32 {
+    fn into_bit_index(self) -> usize {
+        self.max(0) as usize
+    }
+}
+impl IntoBitIndex for i64 {
+    fn into_bit_index(self) -> usize {
+        self.max(0) as usize
+    }
+}
 
 /// Compact 64-bit bitset representing detected invariant violations or active safety rules.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]

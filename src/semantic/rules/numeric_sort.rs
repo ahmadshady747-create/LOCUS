@@ -42,23 +42,29 @@ impl SemanticRule for NumericSortRule {
         for line in lines {
             let trimmed = line.trim();
             // Skip comments
-            if !trimmed.starts_with("//") && !trimmed.starts_with("/*") && !trimmed.starts_with('*') {
-                if (line.contains(".sort()") || line.contains(".sort( )"))
-                    && !is_inside_string_literal(line, ".sort")
-                {
-                    let col_offset = line.find(".sort").unwrap_or(0);
-                    let byte_offset = current_offset + col_offset;
-                    let location = ViolationLocation::from_offset(source, byte_offset, 7, Some("sort()".to_string()));
+            if !trimmed.starts_with("//")
+                && !trimmed.starts_with("/*")
+                && !trimmed.starts_with('*')
+                && (line.contains(".sort()") || line.contains(".sort( )"))
+                && !is_inside_string_literal(line, ".sort")
+            {
+                let col_offset = line.find(".sort").unwrap_or(0);
+                let byte_offset = current_offset + col_offset;
+                let location = ViolationLocation::from_offset(
+                    source,
+                    byte_offset,
+                    7,
+                    Some("sort()".to_string()),
+                );
 
-                    violations.push(SemanticViolation::new(
-                        self.id(),
-                        self.name(),
-                        "Calling `.sort()` without an explicit comparison callback performs lexicographical string sorting instead of numerical ordering.",
-                        ViolationSeverity::High,
-                        location,
-                        Some("Provide an arithmetic comparator: `.sort((a, b) => a - b)` for ascending or `(a, b) => b - a` for descending.".to_string()),
-                    ));
-                }
+                violations.push(SemanticViolation::new(
+                    self.id(),
+                    self.name(),
+                    "Calling `.sort()` without an explicit comparison callback performs lexicographical string sorting instead of numerical ordering.",
+                    ViolationSeverity::High,
+                    location,
+                    Some("Provide an arithmetic comparator: `.sort((a, b) => a - b)` for ascending or `(a, b) => b - a` for descending.".to_string()),
+                ));
             }
 
             current_offset += line.len() + 1;

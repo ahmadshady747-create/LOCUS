@@ -298,11 +298,12 @@ def solve_algorithm(data: list[int], threshold: float) -> bool:
 "#;
         let skeleton = AstDiffEngine::skeletonize(py_code, Language::Python);
         println!("SKELETON RESULT:\n{}", skeleton);
-        assert!(skeleton.contains("def solve_algorithm(data: list[int], threshold: float) -> bool:"));
+        assert!(
+            skeleton.contains("def solve_algorithm(data: list[int], threshold: float) -> bool:")
+        );
         assert!(skeleton.contains("Check if numbers satisfy the dynamic constraint."));
         assert!(skeleton.contains(">>> solve_algorithm([1, 2, 3], 2.0)"));
         assert!(skeleton.contains("..."));
         assert!(!skeleton.contains("total = sum(data)"));
     }
 }
-

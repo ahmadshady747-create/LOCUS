@@ -54,6 +54,8 @@ impl SemanticPredicate {
         }
     }
 
+    // Inherent method preserved alongside `and`/`or`/`imply` for public API compatibility.
+    #[allow(clippy::should_implement_trait)]
     pub fn not(self) -> Self {
         match self {
             Self::True => Self::False,

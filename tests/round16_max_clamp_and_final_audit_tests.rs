@@ -78,7 +78,8 @@ fn test_round16_js_math_max_inline_bound_and_reassigned() {
         Some(ViolationKind::DivisionByZero)
     );
 
-    let js_reassigned = "function f(x, count, y) { let d = Math.max(1, count); d = y; return x / d; }";
+    let js_reassigned =
+        "function f(x, count, y) { let d = Math.max(1, count); d = y; return x / d; }";
     assert_eq!(
         AstGuard::verify(js_reassigned).violation,
         Some(ViolationKind::DivisionByZero)

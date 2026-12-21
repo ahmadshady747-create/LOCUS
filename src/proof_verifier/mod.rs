@@ -68,7 +68,10 @@ mod tests {
             "Deserialized claim must be bitwise identical to original"
         );
         assert_eq!(deserialized.assertions[0].assertion_type(), "NodeExists");
-        assert_eq!(deserialized.assertions[1].assertion_type(), "PropertyEquals");
+        assert_eq!(
+            deserialized.assertions[1].assertion_type(),
+            "PropertyEquals"
+        );
         assert_eq!(
             deserialized.assertions[2].assertion_type(),
             "ContainsSubNode"
@@ -302,7 +305,10 @@ mod tests {
             "auth_header",
             true,
         ));
-        claim.add_assertion(ProofAssertion::range_intersection_empty((10, 50), (60, 100)));
+        claim.add_assertion(ProofAssertion::range_intersection_empty(
+            (10, 50),
+            (60, 100),
+        ));
 
         let verdict = AssertionEvaluator::evaluate_source(&claim, source_code);
         assert_eq!(
@@ -329,7 +335,10 @@ mod tests {
         );
 
         // First assertion succeeds
-        claim.add_assertion(ProofAssertion::node_exists("FunctionDeclaration", Some("login")));
+        claim.add_assertion(ProofAssertion::node_exists(
+            "FunctionDeclaration",
+            Some("login"),
+        ));
         // Second assertion fails (hallucinated function)
         claim.add_assertion(ProofAssertion::node_exists(
             "FunctionDeclaration",
@@ -491,9 +500,7 @@ mod tests {
             "true",
         ));
         claim.add_assertion(ProofAssertion::data_flow_relation(
-            "user_id",
-            "profile",
-            true,
+            "user_id", "profile", true,
         ));
 
         let res = ProofVerifierEngine::verify_source(source, Some("rust"), &claim);

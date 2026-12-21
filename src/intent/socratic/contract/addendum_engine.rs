@@ -6,7 +6,8 @@
 #![forbid(unsafe_code)]
 
 use crate::intent::socratic::contract::types::{
-    ContractDelta, ContractError, ContractLockState, FrozenTransactionState, ResumeReceipt, SpecContract,
+    ContractDelta, ContractError, ContractLockState, FrozenTransactionState, ResumeReceipt,
+    SpecContract,
 };
 use std::collections::HashMap;
 use std::sync::{Arc, RwLock};
@@ -104,7 +105,9 @@ impl DynamicAddendumEngine {
         }
 
         // 5. Merge invariant bitset
-        contract.enforced_invariants.merge(delta.modified_invariants);
+        contract
+            .enforced_invariants
+            .merge(delta.modified_invariants);
 
         // 6. Update architectural pattern if shifted
         if let Some(new_pattern) = delta.applied_pattern {
@@ -113,7 +116,9 @@ impl DynamicAddendumEngine {
 
         // 7. Add user resolution hint
         if !delta.user_resolution_hint.is_empty() {
-            contract.resolution_hints.push(delta.user_resolution_hint.clone());
+            contract
+                .resolution_hints
+                .push(delta.user_resolution_hint.clone());
         }
 
         // 8. Increment version & transition to DeltaApplied

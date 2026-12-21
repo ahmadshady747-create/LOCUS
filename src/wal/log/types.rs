@@ -112,20 +112,15 @@ impl fmt::Display for WalFrameType {
 }
 
 /// Configurable disk synchronization durability policies.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum FsyncPolicy {
     /// Immediate fsync per frame append (maximum ACID durability).
+    #[default]
     Immediate,
     /// Batched fsync at a fixed millisecond interval.
     BatchIntervalMs(u32),
     /// Asynchronous memory buffer drain.
     AsyncDrain,
-}
-
-impl Default for FsyncPolicy {
-    fn default() -> Self {
-        Self::Immediate
-    }
 }
 
 // ---------------------------------------------------------------------------

@@ -40,7 +40,8 @@ pub fn bad_rust(xs: &mut Vec<i32>) -> i32 {
     );
 
     // Python: guarded by `if xs:`, then popped before xs[0]
-    let py_mut = "def bad_py(xs):\n    if xs:\n        xs.pop()\n        return xs[0]\n    return 0\n";
+    let py_mut =
+        "def bad_py(xs):\n    if xs:\n        xs.pop()\n        return xs[0]\n    return 0\n";
     let r2 = AstGuard::verify(py_mut);
     assert_eq!(
         r2.violation,
@@ -84,7 +85,8 @@ fn test_unsafe_block_catches_inline_asm_and_foreign_extern_blocks() {
 #[test]
 fn test_div_by_zero_rejects_unrelated_assert_and_zero_assigned_divisor() {
     // Unrelated assert!(x > 0) must NOT bypass division by unguarded d
-    let unrelated_assert = "pub fn div_bad(x: i32, d: i32) -> i32 {\n    assert!(x > 0);\n    x / d\n}\n";
+    let unrelated_assert =
+        "pub fn div_bad(x: i32, d: i32) -> i32 {\n    assert!(x > 0);\n    x / d\n}\n";
     let r1 = AstGuard::verify(unrelated_assert);
     assert_eq!(
         r1.violation,
@@ -154,8 +156,7 @@ fn test_js_ts_guarded_indexing_positive_parity() {
         assert!(
             rep.passed,
             "Guarded JS/TS case should pass AstGuard:\n{}\nGot: {:?}",
-            code,
-            rep.violations
+            code, rep.violations
         );
     }
 }
@@ -217,10 +218,12 @@ fn test_mcp_all_33_tool_schemas_valid() {
 fn test_mcp_notifications_return_none_and_errors_are_structured() {
     // Notifications (no id) must produce NO response
     assert!(
-        handle_json_rpc_message(r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#).is_none()
+        handle_json_rpc_message(r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#)
+            .is_none()
     );
     assert!(
-        handle_json_rpc_message(r#"{"jsonrpc":"2.0","method":"notifications/cancelled"}"#).is_none()
+        handle_json_rpc_message(r#"{"jsonrpc":"2.0","method":"notifications/cancelled"}"#)
+            .is_none()
     );
 
     // Unknown method with id -> -32601 Method not found
@@ -249,7 +252,11 @@ fn test_mcp_notifications_return_none_and_errors_are_structured() {
     ];
     for req in missing_tool_args {
         let resp: Value = serde_json::from_str(&handle_json_rpc_message(req).unwrap()).unwrap();
-        assert_eq!(resp["result"]["isError"], true, "Expected isError for {}", req);
+        assert_eq!(
+            resp["result"]["isError"], true,
+            "Expected isError for {}",
+            req
+        );
     }
 }
 
@@ -270,7 +277,10 @@ fn test_context_tiny_budget_utf8_truncation_preserves_exact_text() {
         ContextMode::ExactVerbatimSlice,
     );
     assert_eq!(pkg.context_mode, ContextMode::ExactVerbatimSlice);
-    assert!(pkg.exact_text_verified, "Truncated excerpt must verify as exact substring");
+    assert!(
+        pkg.exact_text_verified,
+        "Truncated excerpt must verify as exact substring"
+    );
     let excerpt = pkg.focus_excerpt.expect("focus_excerpt expected");
     assert!(!excerpt.is_empty());
     assert!(
@@ -298,7 +308,9 @@ fn test_context_crlf_file_preserves_exact_text_and_ranks_symbols() {
     assert_eq!(full.full_source.as_deref(), Some(crlf_source));
     // Target symbol must be ranked first
     assert_eq!(
-        full.relevance_ranked_symbols.first().map(|s| s.name.as_str()),
+        full.relevance_ranked_symbols
+            .first()
+            .map(|s| s.name.as_str()),
         Some("target_calc")
     );
 

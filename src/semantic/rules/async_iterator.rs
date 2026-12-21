@@ -41,14 +41,20 @@ impl SemanticRule for AsyncIteratorRule {
         for line in lines {
             let trimmed = line.trim();
             // Skip comments
-            if !trimmed.starts_with("//") && !trimmed.starts_with("/*") && !trimmed.starts_with('*') {
+            if !trimmed.starts_with("//") && !trimmed.starts_with("/*") && !trimmed.starts_with('*')
+            {
                 // Check .forEach(async ... or .forEach( async ...
                 if (line.contains(".forEach(async") || line.contains(".forEach( async"))
                     && !is_inside_string_literal(line, ".forEach")
                 {
                     let col_offset = line.find(".forEach").unwrap_or(0);
                     let byte_offset = current_offset + col_offset;
-                    let location = ViolationLocation::from_offset(source, byte_offset, 8, Some("forEach".to_string()));
+                    let location = ViolationLocation::from_offset(
+                        source,
+                        byte_offset,
+                        8,
+                        Some("forEach".to_string()),
+                    );
 
                     violations.push(SemanticViolation::new(
                         self.id(),
@@ -66,7 +72,12 @@ impl SemanticRule for AsyncIteratorRule {
                 {
                     let col_offset = line.find(".filter").unwrap_or(0);
                     let byte_offset = current_offset + col_offset;
-                    let location = ViolationLocation::from_offset(source, byte_offset, 7, Some("filter".to_string()));
+                    let location = ViolationLocation::from_offset(
+                        source,
+                        byte_offset,
+                        7,
+                        Some("filter".to_string()),
+                    );
 
                     violations.push(SemanticViolation::new(
                         self.id(),
@@ -93,7 +104,7 @@ pub(crate) fn is_inside_string_literal(line: &str, needle: &str) -> bool {
         let dquotes = prefix.matches('"').count() - prefix.matches(r#"\""#).count();
         let squotes = prefix.matches('\'').count() - prefix.matches(r#"\'"#).count();
         let bquotes = prefix.matches('`').count() - prefix.matches(r#"\`"#).count();
-        dquotes % 2 != 0 || squotes % 2 != 0 || bquotes % 2 != 0
+        !dquotes.is_multiple_of(2) || !squotes.is_multiple_of(2) || !bquotes.is_multiple_of(2)
     } else {
         false
     }

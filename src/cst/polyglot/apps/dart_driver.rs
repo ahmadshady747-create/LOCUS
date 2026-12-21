@@ -9,7 +9,9 @@ use crate::cst::polyglot::apps::component_tree::{ComponentNode, ComponentTreeExt
 use crate::cst::polyglot::apps::dataflow::{DataflowReport, DataflowTracker};
 use crate::cst::polyglot::drivers::DartCstDriver;
 use crate::cst::polyglot::traits::UniversalCstDriver;
-use crate::cst::polyglot::types::{ControlFlowGraph, CstParseError, GreenTreeRoot, InvariantBitset, LanguageId};
+use crate::cst::polyglot::types::{
+    ControlFlowGraph, CstParseError, GreenTreeRoot, InvariantBitset, LanguageId,
+};
 use crate::types::{Language, ResolvedSymbol};
 
 /// High-performance, lossless CST Driver for Dart and Flutter.

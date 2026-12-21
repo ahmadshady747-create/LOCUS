@@ -33,7 +33,10 @@ mod tests {
         );
         assert_eq!(flutter_card.title, "Login Screen");
         assert_eq!(flutter_card.framework, TargetFramework::Flutter);
-        assert_eq!(flutter_card.approval_status, MockupApprovalState::PendingApproval);
+        assert_eq!(
+            flutter_card.approval_status,
+            MockupApprovalState::PendingApproval
+        );
         assert!(flutter_card.root_element.total_nodes() >= 5);
 
         let react_card = VisualLayoutSynthesizer::synthesize_login_screen(
@@ -64,7 +67,8 @@ mod tests {
         );
 
         // 1. JSON Schema export
-        let json_schema = MockupRenderExporter::to_json_schema(&card).expect("JSON export succeeds");
+        let json_schema =
+            MockupRenderExporter::to_json_schema(&card).expect("JSON export succeeds");
         assert!(json_schema.contains("login_card_container"));
         assert!(json_schema.contains("input_email"));
         assert!(json_schema.contains("DarkCyberpunk"));
@@ -86,9 +90,14 @@ mod tests {
         assert_eq!(card.approval_status, MockupApprovalState::PendingApproval);
 
         // Request Revision
-        assert!(MockupRenderExporter::request_revision(&mut card, "Add OAuth Github Button").is_ok());
+        assert!(
+            MockupRenderExporter::request_revision(&mut card, "Add OAuth Github Button").is_ok()
+        );
         assert_eq!(card.approval_status, MockupApprovalState::RevisionRequested);
-        assert_eq!(card.revision_notes.as_deref(), Some("Add OAuth Github Button"));
+        assert_eq!(
+            card.revision_notes.as_deref(),
+            Some("Add OAuth Github Button")
+        );
 
         // Approve Mockup
         assert!(MockupRenderExporter::approve_mockup(&mut card).is_ok());

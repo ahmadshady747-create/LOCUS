@@ -14,20 +14,15 @@ use std::fmt;
 // ---------------------------------------------------------------------------
 
 /// Execution mode for crash recovery and log replay.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum RecoveryMode {
     /// Replays all available log segments from the beginning.
+    #[default]
     FullReplay,
     /// Fast recovery: Starts from the latest valid checkpoint and ignores older segments.
     CheckpointOnly,
     /// Audits and validates log integrity without applying mutations.
     DryRunAudit,
-}
-
-impl Default for RecoveryMode {
-    fn default() -> Self {
-        Self::FullReplay
-    }
 }
 
 /// Recovery lifecycle status of an individual scanned transaction.

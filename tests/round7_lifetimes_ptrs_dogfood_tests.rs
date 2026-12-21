@@ -30,7 +30,11 @@ fn test_lifetime_and_mut_slice_signatures_guarded_pass_and_unguarded_fail() {
     ];
     for code in guarded_cases {
         let rep = AstGuard::verify(code);
-        assert!(rep.passed, "Guarded slice/Vec signature should pass:\n{}\nGot: {:?}", code, rep.violations);
+        assert!(
+            rep.passed,
+            "Guarded slice/Vec signature should pass:\n{}\nGot: {:?}",
+            code, rep.violations
+        );
     }
 
     let unguarded_cases = [
@@ -53,11 +57,19 @@ fn test_lifetime_and_mut_slice_signatures_guarded_pass_and_unguarded_fail() {
 
 #[test]
 fn test_single_line_alias_guard_transfer_and_mutation_invalidation() {
-    let dir1 = "pub fn f(xs: &[i32]) -> i32 { let ys = xs; if !ys.is_empty() { return xs[0]; } 0 }\n";
-    assert!(AstGuard::verify(dir1).passed, "Single-line alias guard (ys -> xs) should pass");
+    let dir1 =
+        "pub fn f(xs: &[i32]) -> i32 { let ys = xs; if !ys.is_empty() { return xs[0]; } 0 }\n";
+    assert!(
+        AstGuard::verify(dir1).passed,
+        "Single-line alias guard (ys -> xs) should pass"
+    );
 
-    let dir2 = "pub fn f(xs: &[i32]) -> i32 { let ys = xs; if !xs.is_empty() { return ys[0]; } 0 }\n";
-    assert!(AstGuard::verify(dir2).passed, "Single-line alias guard (xs -> ys) should pass");
+    let dir2 =
+        "pub fn f(xs: &[i32]) -> i32 { let ys = xs; if !xs.is_empty() { return ys[0]; } 0 }\n";
+    assert!(
+        AstGuard::verify(dir2).passed,
+        "Single-line alias guard (xs -> ys) should pass"
+    );
 
     let mutated = "pub fn f(xs: &mut Vec<i32>) -> i32 { let ys = &mut xs; if !ys.is_empty() { ys.clear(); return xs[0]; } 0 }\n";
     let rep = AstGuard::verify(mutated);
@@ -97,7 +109,11 @@ fn test_raw_pointer_arithmetic_flagged_and_safe_types_pass() {
     ];
     for code in safe_cases {
         let rep = AstGuard::verify(code);
-        assert!(rep.passed, "Safe non-pointer arithmetic should pass:\n{}\nGot: {:?}", code, rep.violations);
+        assert!(
+            rep.passed,
+            "Safe non-pointer arithmetic should pass:\n{}\nGot: {:?}",
+            code, rep.violations
+        );
     }
 }
 
@@ -117,42 +133,72 @@ fn test_manually_drop_flagged_as_resource_leak() {
 fn test_dogfood_guarded_patterns_pass_and_unguarded_fail() {
     // 1. Length-alias `if i < len` guard (pass) vs unguarded (fail)
     let len_alias_ok = "pub fn peek(bytes: &[u8], i: usize) -> u8 {\n    let len = bytes.len();\n    if i < len && bytes[i] != 0 {\n        return bytes[i];\n    }\n    0\n}\n";
-    assert!(AstGuard::verify(len_alias_ok).passed, "Guarded `if i < len` should pass");
+    assert!(
+        AstGuard::verify(len_alias_ok).passed,
+        "Guarded `if i < len` should pass"
+    );
 
     let len_alias_bad = "pub fn peek_bad(bytes: &[u8], i: usize) -> u8 {\n    let len = bytes.len();\n    let _ = len;\n    bytes[i]\n}\n";
-    assert_eq!(AstGuard::verify(len_alias_bad).violation, Some(ViolationKind::ArrayOutOfBounds));
+    assert_eq!(
+        AstGuard::verify(len_alias_bad).violation,
+        Some(ViolationKind::ArrayOutOfBounds)
+    );
 
     // 2. Constant-bounded `for i in 0..K` against known-size array `[0u32; N]` (K <= N pass, K > N fail)
     let const_for_ok = "pub fn fill() -> [u32; 64] {\n    let mut w = [0u32; 64];\n    for i in 0..16 {\n        w[i] = i as u32;\n    }\n    w\n}\n";
-    assert!(AstGuard::verify(const_for_ok).passed, "for i in 0..16 on [0u32; 64] should pass");
+    assert!(
+        AstGuard::verify(const_for_ok).passed,
+        "for i in 0..16 on [0u32; 64] should pass"
+    );
 
     let const_for_oob = "pub fn fill_bad() -> [u32; 8] {\n    let mut w = [0u32; 8];\n    for i in 0..16 {\n        w[i] = i as u32;\n    }\n    w\n}\n";
-    assert_eq!(AstGuard::verify(const_for_oob).violation, Some(ViolationKind::ArrayOutOfBounds));
+    assert_eq!(
+        AstGuard::verify(const_for_oob).violation,
+        Some(ViolationKind::ArrayOutOfBounds)
+    );
 }
 
 #[test]
 fn test_batch_b_cfg_test_and_raw_string_smuggling_and_multiline_splits() {
     // 1. `// #[cfg(test)]` comment smuggling must NOT disable rules
     let cfg_smuggle = "// #[cfg(test)]\npub fn f(p: *const i32) -> i32 { unsafe { *p } }\n";
-    assert_eq!(AstGuard::verify(cfg_smuggle).violation, Some(ViolationKind::UnsafeBlock));
+    assert_eq!(
+        AstGuard::verify(cfg_smuggle).violation,
+        Some(ViolationKind::UnsafeBlock)
+    );
 
     // 2. `// r#"` comment smuggling must NOT disable rules
     let raw_smuggle = "// r#\"\npub fn f(p: *const i32) -> i32 { unsafe { *p } }\n";
-    assert_eq!(AstGuard::verify(raw_smuggle).violation, Some(ViolationKind::UnsafeBlock));
+    assert_eq!(
+        AstGuard::verify(raw_smuggle).violation,
+        Some(ViolationKind::UnsafeBlock)
+    );
 
     // 3. Multiline-split violations
     let split_div = "pub fn f(x: i32) -> i32 { x /\n0 }\n";
-    assert_eq!(AstGuard::verify(split_div).violation, Some(ViolationKind::DivisionByZero));
+    assert_eq!(
+        AstGuard::verify(split_div).violation,
+        Some(ViolationKind::DivisionByZero)
+    );
 
     let split_oob = "pub fn f(xs: &[i32]) -> i32 { xs\n[0] }\n";
-    assert_eq!(AstGuard::verify(split_oob).violation, Some(ViolationKind::ArrayOutOfBounds));
+    assert_eq!(
+        AstGuard::verify(split_oob).violation,
+        Some(ViolationKind::ArrayOutOfBounds)
+    );
 
     let split_unwrap = "pub fn f(x: Option<i32>) -> i32 { x.\nunwrap() }\n";
-    assert_eq!(AstGuard::verify(split_unwrap).violation, Some(ViolationKind::UnsafeUnwrap));
+    assert_eq!(
+        AstGuard::verify(split_unwrap).violation,
+        Some(ViolationKind::UnsafeUnwrap)
+    );
 
     // 4. Macro-wrapped unsafe
     let macro_unsafe = "macro_rules! bad { ($p:expr) => { unsafe { *$p } }; }\n";
-    assert_eq!(AstGuard::verify(macro_unsafe).violation, Some(ViolationKind::UnsafeBlock));
+    assert_eq!(
+        AstGuard::verify(macro_unsafe).violation,
+        Some(ViolationKind::UnsafeBlock)
+    );
 
     // 5. Byte string literal must still pass
     let byte_str = "pub fn ok() -> &'static [u8] { b\"unsafe { *p }\" }\n";

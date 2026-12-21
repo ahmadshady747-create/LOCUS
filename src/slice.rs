@@ -140,7 +140,7 @@ impl ContextSlicer {
     /// Callers apply a 16-byte minimum-excerpt floor (`effective_budget.saturating_mul(4).max(16)`)
     /// so tiny token budgets (e.g. `budget = 1` or `3`) still emit a usable verbatim prefix
     /// rather than an empty or mid-identifier fragment. Always returns an exact substring of `source`.
-    fn truncate_verbatim_to_budget<'a>(span_text: &'a str, max_bytes: usize) -> &'a str {
+    fn truncate_verbatim_to_budget(span_text: &str, max_bytes: usize) -> &str {
         if span_text.len() <= max_bytes {
             return span_text;
         }
@@ -175,7 +175,7 @@ impl ContextSlicer {
             return Some(exact);
         }
         let suffix = target_symbol
-            .rsplit(|c| c == '.' || c == ':')
+            .rsplit(['.', ':'])
             .next()
             .filter(|s| !s.is_empty() && *s != target_symbol)?;
         graph.nodes.values().find(|n| n.name == suffix)
@@ -398,12 +398,13 @@ impl ContextSlicer {
         let imports = Self::extract_top_level_imports(source);
         let raw_imports_block = imports.join("\n");
         let raw_imports_tokens = Self::estimate_tokens(&raw_imports_block);
-        let imports_block = if !raw_imports_block.is_empty() && raw_imports_tokens + 4 < effective_budget {
-            used_tokens += raw_imports_tokens;
-            raw_imports_block
-        } else {
-            String::new()
-        };
+        let imports_block =
+            if !raw_imports_block.is_empty() && raw_imports_tokens + 4 < effective_budget {
+                used_tokens += raw_imports_tokens;
+                raw_imports_block
+            } else {
+                String::new()
+            };
 
         // Greedily pack verbatim symbol spans in relevance order without exceeding budget
         let mut covered_ranges: Vec<(usize, usize)> = Vec::new();
@@ -424,12 +425,13 @@ impl ContextSlicer {
                 let full_span_text = Self::extract_verbatim_span(source, node);
                 let is_primary = Some(node.id) == target_id || selected_spans.is_empty();
                 let remaining_tokens = effective_budget.saturating_sub(used_tokens);
-                let span_text = if is_primary && Self::estimate_tokens(full_span_text) > effective_budget {
-                    let max_bytes = effective_budget.saturating_mul(4).max(16);
-                    Self::truncate_verbatim_to_budget(full_span_text, max_bytes)
-                } else {
-                    full_span_text
-                };
+                let span_text =
+                    if is_primary && Self::estimate_tokens(full_span_text) > effective_budget {
+                        let max_bytes = effective_budget.saturating_mul(4).max(16);
+                        Self::truncate_verbatim_to_budget(full_span_text, max_bytes)
+                    } else {
+                        full_span_text
+                    };
                 let span_tokens = Self::estimate_tokens(span_text);
                 if is_primary || span_tokens <= remaining_tokens {
                     selected_spans.push((sym.start_line, sym.end_line, span_text.to_string()));
@@ -506,14 +508,8 @@ impl ContextSlicer {
         }
 
         let start = Instant::now();
-        let pkg = Self::prepare_context(
-            source,
-            Some(target_symbol),
-            depth,
-            lang,
-            token_budget,
-            mode,
-        );
+        let pkg =
+            Self::prepare_context(source, Some(target_symbol), depth, lang, token_budget, mode);
 
         let sliced_code = if pkg.full_file_included {
             pkg.full_source.unwrap_or_default()
@@ -883,9 +879,15 @@ def target_func(a: int) -> int:
         let slice = ContextSlicer::slice_from_source(code, "target_func", 1, Language::Python);
         assert_eq!(slice.target_symbol, "target_func");
         assert!(slice.sliced_code.contains("import math"));
-        assert!(slice.sliced_code.contains("def target_func(a: int) -> int:"));
-        assert!(slice.sliced_code.contains("This is the docstring of target func."));
-        assert!(slice.sliced_code.contains("It specifies the algorithmic invariant."));
+        assert!(slice
+            .sliced_code
+            .contains("def target_func(a: int) -> int:"));
+        assert!(slice
+            .sliced_code
+            .contains("This is the docstring of target func."));
+        assert!(slice
+            .sliced_code
+            .contains("It specifies the algorithmic invariant."));
         // Surrounding unrelated function must be pruned in MinimalSlice mode!
         assert!(!slice.sliced_code.contains("helper_unrelated"));
         assert!(!slice.sliced_code.contains("return x * 100"));
@@ -937,7 +939,10 @@ class Blueprint:
         assert_eq!(pkg.full_source.as_deref(), Some(code));
         assert!(pkg.exact_text_verified);
         let excerpt = pkg.focus_excerpt.expect("focus excerpt expected");
-        assert!(code.contains(&excerpt), "focus excerpt must be exact verbatim substring");
+        assert!(
+            code.contains(&excerpt),
+            "focus excerpt must be exact verbatim substring"
+        );
         assert!(excerpt.contains("    def __init__("));
         assert!(excerpt.contains("raise ValueError"));
     }

@@ -10,7 +10,9 @@ pub mod rules;
 pub mod types;
 
 pub use generator::SarifReportGenerator;
-pub use rules::{get_canonical_rules, lookup_rule, rule_id_for_security_violation, rule_id_for_violation};
+pub use rules::{
+    get_canonical_rules, lookup_rule, rule_id_for_security_violation, rule_id_for_violation,
+};
 pub use types::{
     ArtifactContent, ArtifactLocation, CodeFlow, Invocation, Location, LogicalLocation, Message,
     MultiformatMessageString, PhysicalLocation, Region, ReportingConfiguration,
@@ -86,9 +88,24 @@ mod tests {
     fn test_sarif_taint_flow_serialization() {
         let mut generator = SarifReportGenerator::new();
         let taint_steps = vec![
-            ("src/api/controller.rs".to_string(), 10, 4, "let raw_input = req.query(\"path\");".to_string()),
-            ("src/service/file_service.rs".to_string(), 25, 8, "let path = format!(\"/data/{}\", raw_input);".to_string()),
-            ("src/io/disk.rs".to_string(), 50, 12, "fs::read_to_string(&path)".to_string()),
+            (
+                "src/api/controller.rs".to_string(),
+                10,
+                4,
+                "let raw_input = req.query(\"path\");".to_string(),
+            ),
+            (
+                "src/service/file_service.rs".to_string(),
+                25,
+                8,
+                "let path = format!(\"/data/{}\", raw_input);".to_string(),
+            ),
+            (
+                "src/io/disk.rs".to_string(),
+                50,
+                12,
+                "fs::read_to_string(&path)".to_string(),
+            ),
         ];
 
         generator.add_taint_flow(
@@ -143,7 +160,10 @@ mod tests {
         let total_ms = start.elapsed().as_secs_f64() * 1000.0;
         let avg_latency_ms = total_ms / (iterations as f64);
 
-        println!("⚡ Average 1,000-finding SARIF JSON Serialization Latency: {:.4}ms", avg_latency_ms);
+        println!(
+            "⚡ Average 1,000-finding SARIF JSON Serialization Latency: {:.4}ms",
+            avg_latency_ms
+        );
 
         let budget = if cfg!(debug_assertions) { 500.0 } else { 10.0 };
         assert!(

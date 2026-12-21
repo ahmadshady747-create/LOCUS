@@ -133,17 +133,15 @@ impl SwarmDagPlanner {
     }
 
     fn sort_level_tasks(level: &mut [TaskId], nodes: &HashMap<TaskId, SwarmTaskNode>) {
-        level.sort_by(|&a, &b| {
-            match (nodes.get(&a), nodes.get(&b)) {
-                (Some(node_a), Some(node_b)) => node_a
-                    .priority
-                    .cmp(&node_b.priority)
-                    .then_with(|| node_a.title.cmp(&node_b.title))
-                    .then_with(|| a.cmp(&b)),
-                (Some(_), None) => std::cmp::Ordering::Less,
-                (None, Some(_)) => std::cmp::Ordering::Greater,
-                (None, None) => a.cmp(&b),
-            }
+        level.sort_by(|&a, &b| match (nodes.get(&a), nodes.get(&b)) {
+            (Some(node_a), Some(node_b)) => node_a
+                .priority
+                .cmp(&node_b.priority)
+                .then_with(|| node_a.title.cmp(&node_b.title))
+                .then_with(|| a.cmp(&b)),
+            (Some(_), None) => std::cmp::Ordering::Less,
+            (None, Some(_)) => std::cmp::Ordering::Greater,
+            (None, None) => a.cmp(&b),
         });
     }
 
@@ -215,7 +213,10 @@ impl SwarmDagPlanner {
             "Build responsive login and signup UI with accessibility tokens".to_string(),
             AgentRole::FrontendEngineer,
             TaskPriority::High,
-            vec!["ui/login_screen.dart".to_string(), "ui/widgets/button.dart".to_string()],
+            vec![
+                "ui/login_screen.dart".to_string(),
+                "ui/widgets/button.dart".to_string(),
+            ],
             vec!["LoginView".to_string(), "SubmitButton".to_string()],
             vec![id_models],
         );
@@ -242,7 +243,10 @@ impl SwarmDagPlanner {
             "Verify complete safe Rust conformance and zero secret leaks".to_string(),
             AgentRole::SecurityAuditor,
             TaskPriority::CriticalPath,
-            vec!["src/backend/engine.rs".to_string(), "src/core/contracts.rs".to_string()],
+            vec![
+                "src/backend/engine.rs".to_string(),
+                "src/core/contracts.rs".to_string(),
+            ],
             vec!["verify_safety".to_string()],
             vec![id_backend, id_db],
         );

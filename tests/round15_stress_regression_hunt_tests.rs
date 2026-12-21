@@ -4,7 +4,8 @@ use locus_engine::types::ViolationKind;
 #[test]
 fn test_round15_python_ternary_and_len_divisor_regression() {
     // Exact stress_extreme.rs sample (must pass — Round 14 regression fix)
-    let stress_py = "def compute_mean(xs: list) -> float:\n    return sum(xs) / len(xs) if xs else 0.0\n";
+    let stress_py =
+        "def compute_mean(xs: list) -> float:\n    return sum(xs) / len(xs) if xs else 0.0\n";
     assert_eq!(
         AstGuard::verify(stress_py).violation,
         None,
@@ -54,7 +55,8 @@ fn test_round15_python_ternary_and_len_divisor_regression() {
 #[test]
 fn test_round15_divisor_reassignment_shadow_and_compound_invalidation() {
     // Single-line and multi-line divisor reassignment
-    let single_reassign = "pub fn f(x: i32, mut d: i32, y: i32) -> i32 { if d != 0 { d = y; return x / d; } 0 }";
+    let single_reassign =
+        "pub fn f(x: i32, mut d: i32, y: i32) -> i32 { if d != 0 { d = y; return x / d; } 0 }";
     assert_eq!(
         AstGuard::verify(single_reassign).violation,
         Some(ViolationKind::DivisionByZero)
@@ -74,19 +76,22 @@ pub fn f(x: i32, mut d: i32, y: i32) -> i32 {
     );
 
     // Single-line and multi-line divisor shadowing
-    let single_shadow = "pub fn f(x: i32, d: i32, y: i32) -> i32 { if d != 0 { let d = y; return x / d; } 0 }";
+    let single_shadow =
+        "pub fn f(x: i32, d: i32, y: i32) -> i32 { if d != 0 { let d = y; return x / d; } 0 }";
     assert_eq!(
         AstGuard::verify(single_shadow).violation,
         Some(ViolationKind::DivisionByZero)
     );
 
     // Batch C: compound assignment on divisor after guard (`d -= d`, `d %= y`, JS `d--`)
-    let div_sub_assign = "pub fn f(x: i32, mut d: i32) -> i32 { if d != 0 { d -= d; return x / d; } 0 }";
+    let div_sub_assign =
+        "pub fn f(x: i32, mut d: i32) -> i32 { if d != 0 { d -= d; return x / d; } 0 }";
     assert_eq!(
         AstGuard::verify(div_sub_assign).violation,
         Some(ViolationKind::DivisionByZero)
     );
-    let div_rem_assign = "pub fn f(x: i32, mut d: i32, y: i32) -> i32 { if d != 0 { d %= y; return x / d; } 0 }";
+    let div_rem_assign =
+        "pub fn f(x: i32, mut d: i32, y: i32) -> i32 { if d != 0 { d %= y; return x / d; } 0 }";
     assert_eq!(
         AstGuard::verify(div_rem_assign).violation,
         Some(ViolationKind::DivisionByZero)
@@ -107,14 +112,16 @@ pub fn f(x: i32, mut d: i32, y: i32) -> i32 {
 #[test]
 fn test_round15_index_compound_mutation_and_tuple_destructure() {
     // Muse probe: Rust compound index increment after guard
-    let rust_inc = "pub fn f(xs: &[i32], mut i: usize) -> i32 { if i < xs.len() { i += 1; return xs[i]; } 0 }";
+    let rust_inc =
+        "pub fn f(xs: &[i32], mut i: usize) -> i32 { if i < xs.len() { i += 1; return xs[i]; } 0 }";
     assert_eq!(
         AstGuard::verify(rust_inc).violation,
         Some(ViolationKind::ArrayOutOfBounds)
     );
 
     // Rust compound index decrement after guard
-    let rust_dec = "pub fn f(xs: &[i32], mut i: usize) -> i32 { if i < xs.len() { i -= 1; return xs[i]; } 0 }";
+    let rust_dec =
+        "pub fn f(xs: &[i32], mut i: usize) -> i32 { if i < xs.len() { i -= 1; return xs[i]; } 0 }";
     assert_eq!(
         AstGuard::verify(rust_dec).violation,
         Some(ViolationKind::ArrayOutOfBounds)
@@ -126,7 +133,8 @@ fn test_round15_index_compound_mutation_and_tuple_destructure() {
         AstGuard::verify(js_inc).violation,
         Some(ViolationKind::ArrayOutOfBounds)
     );
-    let py_inc = "def f(xs, i):\n    if i < len(xs):\n        i += 1\n        return xs[i]\n    return 0\n";
+    let py_inc =
+        "def f(xs, i):\n    if i < len(xs):\n        i += 1\n        return xs[i]\n    return 0\n";
     assert_eq!(
         AstGuard::verify(py_inc).violation,
         Some(ViolationKind::ArrayOutOfBounds)

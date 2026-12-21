@@ -31,7 +31,12 @@ mod tests {
         assert!(verdict.is_approved());
         assert_eq!(verdict.exit_code(), 0);
 
-        if let AuditVerdict::Approved { error_count, warning_count, .. } = verdict {
+        if let AuditVerdict::Approved {
+            error_count,
+            warning_count,
+            ..
+        } = verdict
+        {
             assert_eq!(error_count, 0);
             assert_eq!(warning_count, 0);
         } else {
@@ -61,7 +66,12 @@ mod tests {
         assert!(!verdict.is_approved());
         assert_eq!(verdict.exit_code(), 1);
 
-        if let AuditVerdict::Rejected { blocker_count, violations, .. } = verdict {
+        if let AuditVerdict::Rejected {
+            blocker_count,
+            violations,
+            ..
+        } = verdict
+        {
             assert_eq!(blocker_count, 1);
             assert_eq!(violations[0].rule_id, "LOCUS023");
         } else {
@@ -91,8 +101,26 @@ mod tests {
         assert!(verdict1.is_approved());
 
         // Add 2 more warnings (total 3, exceeds limit of 2)
-        generator.add_violation("src/a.rs", ViolationKind::UnsafeUnwrap, "unwrap", 1, 1, 1, 5, None);
-        generator.add_violation("src/b.rs", ViolationKind::UnsafeUnwrap, "unwrap", 2, 1, 2, 5, None);
+        generator.add_violation(
+            "src/a.rs",
+            ViolationKind::UnsafeUnwrap,
+            "unwrap",
+            1,
+            1,
+            1,
+            5,
+            None,
+        );
+        generator.add_violation(
+            "src/b.rs",
+            ViolationKind::UnsafeUnwrap,
+            "unwrap",
+            2,
+            1,
+            2,
+            5,
+            None,
+        );
 
         let log2 = generator.build_log();
         let verdict2 = gate.evaluate_sarif(&log2, 0.05);

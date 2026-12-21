@@ -108,7 +108,11 @@ impl WorkStealingPool {
     }
 
     /// Pushes a task directly to a specific worker thread queue.
-    pub fn push_to_worker(&self, worker_id: usize, task: ComputeTask) -> Result<(), SchedulerError> {
+    pub fn push_to_worker(
+        &self,
+        worker_id: usize,
+        task: ComputeTask,
+    ) -> Result<(), SchedulerError> {
         if worker_id >= self.worker_count {
             return Err(SchedulerError::WorkerNotFound(worker_id));
         }
@@ -147,7 +151,8 @@ impl WorkStealingPool {
                 let stolen = self.workers[peer_idx].steal_half();
                 if !stolen.is_empty() {
                     let stolen_len = stolen.len();
-                    self.total_stolen_count.fetch_add(stolen_len, Ordering::Relaxed);
+                    self.total_stolen_count
+                        .fetch_add(stolen_len, Ordering::Relaxed);
 
                     // Push all but the first stolen task into our own local queue
                     let mut iter = stolen.into_iter();

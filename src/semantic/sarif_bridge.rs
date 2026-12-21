@@ -68,7 +68,10 @@ impl SemanticSarifBridge {
     }
 
     /// Exports the translated SARIF log to a formatted JSON string.
-    pub fn export_to_json(report: &SemanticReport, file_uri: &str) -> Result<String, crate::sarif::types::SarifError> {
+    pub fn export_to_json(
+        report: &SemanticReport,
+        file_uri: &str,
+    ) -> Result<String, crate::sarif::types::SarifError> {
         let log = Self::to_sarif_log(report, file_uri);
         serde_json::to_string_pretty(&log)
             .map_err(|e| crate::sarif::types::SarifError::SerializationError(e.to_string()))

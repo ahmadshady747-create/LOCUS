@@ -80,7 +80,8 @@ impl TelemetryCollector {
     /// Records the latest AST verification latency in nanoseconds.
     #[inline]
     pub fn record_verification_latency(&self, latency_ns: u64) {
-        self.verification_latency_ns.store(latency_ns, Ordering::Relaxed);
+        self.verification_latency_ns
+            .store(latency_ns, Ordering::Relaxed);
     }
 
     /// Updates the number of currently active swarm agents.
@@ -98,7 +99,8 @@ impl TelemetryCollector {
     /// Increments the total committed WAL transactions count by 1.
     #[inline]
     pub fn record_wal_commit(&self) {
-        self.wal_transactions_committed.fetch_add(1, Ordering::Relaxed);
+        self.wal_transactions_committed
+            .fetch_add(1, Ordering::Relaxed);
         self.total_operations.fetch_add(1, Ordering::Relaxed);
     }
 

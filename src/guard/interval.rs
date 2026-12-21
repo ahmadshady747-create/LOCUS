@@ -145,24 +145,26 @@ static RE_MATH_MAX: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)Math\s*\.\s*max\s*\(\s*([^,()]+)\s*,\s*([^,()]+)\s*\)").unwrap()
 });
 
-static RE_DOT_MAX: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"([a-zA-Z0-9_$]+|\))\s*\.\s*max\s*\(\s*([^,()]+)\s*\)").unwrap()
-});
+static RE_DOT_MAX: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"([a-zA-Z0-9_$]+|\))\s*\.\s*max\s*\(\s*([^,()]+)\s*\)").unwrap());
 
 static RE_PY_MAX: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)(?:^|[^a-zA-Z0-9_.])max\s*\(\s*([^,()]+)\s*,\s*([^,()]+)\s*\)").unwrap()
 });
 
 static RE_MATH_SQRT_PLUS_C: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)Math\s*\.\s*sqrt\s*\([^)]*\)\s*\+\s*([0-9.]+|Number\.EPSILON|f64::EPSILON)").unwrap()
+    Regex::new(r"(?i)Math\s*\.\s*sqrt\s*\([^)]*\)\s*\+\s*([0-9.]+|Number\.EPSILON|f64::EPSILON)")
+        .unwrap()
 });
 
 static RE_C_PLUS_MATH_SQRT: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)([0-9.]+|Number\.EPSILON|f64::EPSILON)\s*\+\s*Math\s*\.\s*sqrt\s*\([^)]*\)").unwrap()
+    Regex::new(r"(?i)([0-9.]+|Number\.EPSILON|f64::EPSILON)\s*\+\s*Math\s*\.\s*sqrt\s*\([^)]*\)")
+        .unwrap()
 });
 
 static RE_MATH_HYPOT_STRICT: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)Math\s*\.\s*hypot\s*\([^)]*\)\s*\+\s*([0-9.]+|Number\.EPSILON|f64::EPSILON)").unwrap()
+    Regex::new(r"(?i)Math\s*\.\s*hypot\s*\([^)]*\)\s*\+\s*([0-9.]+|Number\.EPSILON|f64::EPSILON)")
+        .unwrap()
 });
 
 static RE_ABS_PLUS_EPS: LazyLock<Regex> = LazyLock::new(|| {
@@ -170,7 +172,8 @@ static RE_ABS_PLUS_EPS: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 static RE_EXPR_PLUS_EPSILON: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)\+\s*(?:Number\.EPSILON|f64::EPSILON|f32::EPSILON|1e-7|1e-8|1e-9|0\.000001)").unwrap()
+    Regex::new(r"(?i)\+\s*(?:Number\.EPSILON|f64::EPSILON|f32::EPSILON|1e-7|1e-8|1e-9|0\.000001)")
+        .unwrap()
 });
 
 static RE_CLAMP_PATTERN: LazyLock<Regex> = LazyLock::new(|| {
@@ -285,14 +288,23 @@ impl IntervalDomain {
         // 7. Clamp pattern: Math.min(max, Math.max(min, x)) where min > 0
         if let Some(caps) = RE_CLAMP_PATTERN.captures(trimmed) {
             if let Some(min_str) = caps.get(1) {
-                if min_str.as_str().parse::<f64>().map(|v| v > 0.0).unwrap_or(false) {
+                if min_str
+                    .as_str()
+                    .parse::<f64>()
+                    .map(|v| v > 0.0)
+                    .unwrap_or(false)
+                {
                     return true;
                 }
             }
         }
 
         // 8. Inspect local scope context for bindings and guards
-        if !trimmed.is_empty() && trimmed.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '$') {
+        if !trimmed.is_empty()
+            && trimmed
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '$')
+        {
             let var = trimmed;
 
             // Check if variable was bound to Math.max(C, ...) with C > 0
@@ -370,23 +382,44 @@ mod tests {
 
     #[test]
     fn test_math_max_provably_non_zero() {
-        assert!(IntervalDomain::is_provably_non_zero("Math.max(1, count)", ""));
-        assert!(IntervalDomain::is_provably_non_zero("Math.max(0.001, x)", ""));
+        assert!(IntervalDomain::is_provably_non_zero(
+            "Math.max(1, count)",
+            ""
+        ));
+        assert!(IntervalDomain::is_provably_non_zero(
+            "Math.max(0.001, x)",
+            ""
+        ));
         assert!(IntervalDomain::is_provably_non_zero("Math.max(y, 2)", ""));
-        assert!(!IntervalDomain::is_provably_non_zero("Math.max(-1, count)", ""));
+        assert!(!IntervalDomain::is_provably_non_zero(
+            "Math.max(-1, count)",
+            ""
+        ));
     }
 
     #[test]
     fn test_sqrt_plus_epsilon() {
-        assert!(IntervalDomain::is_provably_non_zero("Math.sqrt(dist) + 0.0001", ""));
-        assert!(IntervalDomain::is_provably_non_zero("x + Number.EPSILON", ""));
-        assert!(IntervalDomain::is_provably_non_zero("val + f64::EPSILON", ""));
+        assert!(IntervalDomain::is_provably_non_zero(
+            "Math.sqrt(dist) + 0.0001",
+            ""
+        ));
+        assert!(IntervalDomain::is_provably_non_zero(
+            "x + Number.EPSILON",
+            ""
+        ));
+        assert!(IntervalDomain::is_provably_non_zero(
+            "val + f64::EPSILON",
+            ""
+        ));
     }
 
     #[test]
     fn test_unverified_variable_fails() {
         assert!(!IntervalDomain::is_provably_non_zero("unverifiedVar", ""));
-        assert!(!IntervalDomain::is_provably_non_zero("count", "let x = 10;"));
+        assert!(!IntervalDomain::is_provably_non_zero(
+            "count",
+            "let x = 10;"
+        ));
     }
 
     #[test]

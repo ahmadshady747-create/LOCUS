@@ -40,20 +40,15 @@ impl fmt::Display for ToolLifecycleState {
 }
 
 /// Retention and garbage collection policy for dynamic tools.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ToolPersistencePolicy {
     /// Permanent tool retained until explicitly revoked.
+    #[default]
     Permanent,
     /// Ephemeral tool with a time-to-live expiration window in seconds.
     EphemeralTtlSeconds(u64),
     /// Single-use tool automatically revoked upon first successful execution.
     SingleUse,
-}
-
-impl Default for ToolPersistencePolicy {
-    fn default() -> Self {
-        Self::Permanent
-    }
 }
 
 // ---------------------------------------------------------------------------

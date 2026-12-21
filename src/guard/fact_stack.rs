@@ -25,18 +25,21 @@ pub struct ScopeFact {
 // ---------------------------------------------------------------------------
 
 /// Matches `if (ident) {` or `if (ident)` without block.
-static RE_IF_TRUTHINESS: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?s)\bif\s*\(\s*([a-zA-Z_$][a-zA-Z0-9_$]*)\s*\)").unwrap()
-});
+static RE_IF_TRUTHINESS: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?s)\bif\s*\(\s*([a-zA-Z_$][a-zA-Z0-9_$]*)\s*\)").unwrap());
 
 /// Matches `if (ident !== null && ident !== undefined)` or `ident != null` or `ident != undefined`.
 static RE_IF_NON_NULL: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?s)\bif\s*\(\s*([a-zA-Z_$][a-zA-Z0-9_$]*)\s*(?:!==|!=)\s*(?:null|undefined)[^)]*\)").unwrap()
+    Regex::new(
+        r"(?s)\bif\s*\(\s*([a-zA-Z_$][a-zA-Z0-9_$]*)\s*(?:!==|!=)\s*(?:null|undefined)[^)]*\)",
+    )
+    .unwrap()
 });
 
 /// Matches early exit: `if (!ident) return;` or `if (ident == null) return;`.
 static RE_IF_EARLY_RETURN: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"\bif\s*\(\s*!(?:!|(?P<id>[a-zA-Z_$][a-zA-Z0-9_$]*))\s*\)\s*(?:return\b|throw\b)").unwrap()
+    Regex::new(r"\bif\s*\(\s*!(?:!|(?P<id>[a-zA-Z_$][a-zA-Z0-9_$]*))\s*\)\s*(?:return\b|throw\b)")
+        .unwrap()
 });
 
 /// Matches `const x = getNullable();` or functions known to return nullable values.
@@ -51,7 +54,8 @@ static RE_PROP_OR_METHOD_CALL: LazyLock<Regex> = LazyLock::new(|| {
 
 /// Matches deep property access without optional chaining: `a.b.c`.
 static RE_DEEP_NULL_DEREF: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"[a-zA-Z_$][a-zA-Z0-9_$]*\.[a-zA-Z_$][a-zA-Z0-9_$]*\.[a-zA-Z_$][a-zA-Z0-9_$]*").unwrap()
+    Regex::new(r"[a-zA-Z_$][a-zA-Z0-9_$]*\.[a-zA-Z_$][a-zA-Z0-9_$]*\.[a-zA-Z_$][a-zA-Z0-9_$]*")
+        .unwrap()
 });
 
 /// Flow-sensitive fact environment tracker.
@@ -117,7 +121,10 @@ impl FactStack {
             }
         }
 
-        Self { facts, nullable_vars }
+        Self {
+            facts,
+            nullable_vars,
+        }
     }
 
     /// Finds the consequent span (either `{ ... }` or single statement) starting after `after_if`.
@@ -196,7 +203,8 @@ impl FactStack {
     /// Checks whether `ident` has an active NonNull fact at `byte_offset`.
     pub fn is_provably_non_null(&self, ident: &str, byte_offset: usize) -> bool {
         for fact in &self.facts {
-            if fact.ident == ident && byte_offset >= fact.span_start && byte_offset <= fact.span_end {
+            if fact.ident == ident && byte_offset >= fact.span_start && byte_offset <= fact.span_end
+            {
                 return true;
             }
         }
@@ -387,7 +395,9 @@ impl FactStack {
                 if prefix == var {
                     // Check if inside optional chaining
                     let line_start = source[..m.start()].rfind('\n').unwrap_or(0);
-                    let line_end = source[m.end()..].find('\n').map_or(source.len(), |p| m.end() + p);
+                    let line_end = source[m.end()..]
+                        .find('\n')
+                        .map_or(source.len(), |p| m.end() + p);
                     let full_line = &source[line_start..line_end];
                     if full_line.contains(&format!("{}?.", var)) || full_line.contains("?.") {
                         continue;
@@ -406,7 +416,8 @@ impl FactStack {
                     // Skip variable declaration itself
                     if m.start() < source.find(var).unwrap_or(0) + var.len() + 15 {
                         let decl_ctx = &source[..m.start()];
-                        if decl_ctx.trim_end().ends_with('=') || decl_ctx.trim_end().ends_with(':') {
+                        if decl_ctx.trim_end().ends_with('=') || decl_ctx.trim_end().ends_with(':')
+                        {
                             continue;
                         }
                     }
@@ -437,7 +448,9 @@ impl FactStack {
             }
 
             // Optional chaining check on the line
-            let line_end = source[m.end()..].find('\n').map_or(source.len(), |p| m.end() + p);
+            let line_end = source[m.end()..]
+                .find('\n')
+                .map_or(source.len(), |p| m.end() + p);
             let full_line = &source[last_newline..line_end];
             if full_line.contains("?.") {
                 continue;

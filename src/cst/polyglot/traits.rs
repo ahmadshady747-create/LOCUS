@@ -6,7 +6,9 @@
 
 use std::collections::HashMap;
 
-use crate::cst::polyglot::types::{ControlFlowGraph, CstParseError, GreenTreeRoot, InvariantBitset, LanguageId};
+use crate::cst::polyglot::types::{
+    ControlFlowGraph, CstParseError, GreenTreeRoot, InvariantBitset, LanguageId,
+};
 use crate::types::ResolvedSymbol;
 
 /// Sovereign abstraction trait for polyglot Concrete Syntax Tree drivers.
@@ -46,7 +48,10 @@ pub trait UniversalCstDriverExt: UniversalCstDriver {
     }
 
     /// Parses and evaluates invariants in a single compound operation.
-    fn parse_and_validate(&self, source: &str) -> Result<(GreenTreeRoot, InvariantBitset), CstParseError> {
+    fn parse_and_validate(
+        &self,
+        source: &str,
+    ) -> Result<(GreenTreeRoot, InvariantBitset), CstParseError> {
         let tree = self.parse_lossless(source)?;
         let mut bitset = InvariantBitset::clean();
         self.check_language_invariants(&tree, &mut bitset);

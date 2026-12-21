@@ -37,21 +37,20 @@ static RE_FUNCTION_DEF: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r#"(?m)(?:export\s+)?(?:pub\s+)?(?:async\s+)?(?:function|fn)\s+([a-zA-Z0-9_$]+)\s*\(([^)]*)\)"#).unwrap()
 });
 
-static RE_CALL_INVOCATION: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r#"\b([a-zA-Z0-9_$]+)\s*\(([^)]*)\)"#).unwrap()
-});
+static RE_CALL_INVOCATION: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r#"\b([a-zA-Z0-9_$]+)\s*\(([^)]*)\)"#).unwrap());
 
 static RE_ASSIGNMENT: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r#"\b(?:let|const|var|mut)?\s*([a-zA-Z0-9_$]+)\s*=\s*(?:await\s+)?([^;]+);"#).unwrap()
+    Regex::new(r#"\b(?:let|const|var|mut)?\s*([a-zA-Z0-9_$]+)\s*=\s*(?:await\s+)?([^;]+);"#)
+        .unwrap()
 });
 
 static RE_DESTRUCTURE_ASSIGN: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r#"\b(?:const|let|var)\s*\{\s*([^}]+)\s*\}\s*=\s*(?:await\s+)?([^;]+);"#).unwrap()
 });
 
-static RE_RETURN_STMT: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r#"\breturn\s+(?:await\s+)?([^;]+);"#).unwrap()
-});
+static RE_RETURN_STMT: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r#"\breturn\s+(?:await\s+)?([^;]+);"#).unwrap());
 
 // Sanitizer regexes
 static RE_SANITIZER_DOMPURIFY: LazyLock<Regex> = LazyLock::new(|| {
@@ -63,7 +62,10 @@ static RE_SANITIZER_SQL: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 static RE_SANITIZER_URL: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r#"\b(?:encodeURIComponent|encodeURI|urlencoding::encode)\s*\(\s*([a-zA-Z0-9_$]+)\s*\)"#).unwrap()
+    Regex::new(
+        r#"\b(?:encodeURIComponent|encodeURI|urlencoding::encode)\s*\(\s*([a-zA-Z0-9_$]+)\s*\)"#,
+    )
+    .unwrap()
 });
 
 static RE_SANITIZER_CRYPTO: LazyLock<Regex> = LazyLock::new(|| {
@@ -365,20 +367,26 @@ impl DataFlowTracker {
                         for part in fields_m.as_str().split(',') {
                             let binding = part
                                 .split(':')
-                                .last()
+                                .next_back()
                                 .unwrap_or("")
                                 .split('=')
                                 .next()
                                 .unwrap_or("")
                                 .trim();
                             if binding.is_empty()
-                                || !binding.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '$')
+                                || !binding
+                                    .chars()
+                                    .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '$')
                             {
                                 continue;
                             }
                             let target_var = binding.to_string();
                             let target_node = *var_nodes
-                                .entry((file.path.clone(), current_symbol.clone(), target_var.clone()))
+                                .entry((
+                                    file.path.clone(),
+                                    current_symbol.clone(),
+                                    target_var.clone(),
+                                ))
                                 .or_insert_with(|| {
                                     graph.add_node(
                                         &file.path,
@@ -391,7 +399,7 @@ impl DataFlowTracker {
                             if let Some(ref cname) = callee_opt {
                                 call_return_bindings.push((target_node, cname.clone()));
                             }
-                            for (&(ref f, ref s, ref src_v), &src_node) in &var_nodes {
+                            for ((f, s, src_v), &src_node) in &var_nodes {
                                 if f == &file.path
                                     && s == &current_symbol
                                     && src_v != &target_var
@@ -409,7 +417,11 @@ impl DataFlowTracker {
                         let expr_str = expr.as_str().trim();
 
                         let target_node = *var_nodes
-                            .entry((file.path.clone(), current_symbol.clone(), target_var.clone()))
+                            .entry((
+                                file.path.clone(),
+                                current_symbol.clone(),
+                                target_var.clone(),
+                            ))
                             .or_insert_with(|| {
                                 graph.add_node(
                                     &file.path,
@@ -431,7 +443,7 @@ impl DataFlowTracker {
                         }
 
                         // Check if expr references another var
-                        for (&(ref f, ref s, ref src_v), &src_node) in &var_nodes {
+                        for ((f, s, src_v), &src_node) in &var_nodes {
                             if f == &file.path
                                 && s == &current_symbol
                                 && src_v != &target_var
@@ -512,7 +524,7 @@ impl DataFlowTracker {
                             }
                         } else {
                             // Object literal or compound return: `return { q: raw };`
-                            for (&(ref f, ref s, ref src_v), &src_node) in &var_nodes {
+                            for ((f, s, src_v), &src_node) in &var_nodes {
                                 if f == &file.path
                                     && s == &current_symbol
                                     && ret_var.contains(src_v.as_str())
@@ -651,17 +663,14 @@ impl DataFlowTracker {
                             || matches!(edge_kind, EdgeKind::SanitizingTransfer(_))
                             || matches!(next_node.kind, NodeKind::Sanitizer { .. });
 
-                        let next_san_info = if let NodeKind::Sanitizer {
-                            ref name,
-                            ref rule,
-                        } = next_node.kind
-                        {
-                            Some((name.clone(), rule.clone()))
-                        } else if let EdgeKind::SanitizingTransfer(ref rule) = edge_kind {
-                            Some(("SanitizerTransfer".to_string(), rule.clone()))
-                        } else {
-                            san_info.clone()
-                        };
+                        let next_san_info =
+                            if let NodeKind::Sanitizer { ref name, ref rule } = next_node.kind {
+                                Some((name.clone(), rule.clone()))
+                            } else if let EdgeKind::SanitizingTransfer(ref rule) = edge_kind {
+                                Some(("SanitizerTransfer".to_string(), rule.clone()))
+                            } else {
+                                san_info.clone()
+                            };
 
                         let mut next_path = path.clone();
                         next_path.push(next);

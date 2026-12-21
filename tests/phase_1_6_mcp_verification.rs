@@ -79,7 +79,9 @@ fn test_mcp_call_query_cst() {
 
     let resp_str = handle_json_rpc_message(&req.to_string()).expect("Response expected");
     let resp: Value = serde_json::from_str(&resp_str).expect("Valid JSON");
-    let text = resp["result"]["content"][0]["text"].as_str().expect("Text payload");
+    let text = resp["result"]["content"][0]["text"]
+        .as_str()
+        .expect("Text payload");
     let payload: Value = serde_json::from_str(text).expect("Parsed payload");
 
     assert_eq!(payload["status"], "success");
@@ -113,12 +115,17 @@ fn test_mcp_call_audit_taint_path() {
 
     let resp_str = handle_json_rpc_message(&req.to_string()).expect("Response expected");
     let resp: Value = serde_json::from_str(&resp_str).expect("Valid JSON");
-    let text = resp["result"]["content"][0]["text"].as_str().expect("Text payload");
+    let text = resp["result"]["content"][0]["text"]
+        .as_str()
+        .expect("Text payload");
     let payload: Value = serde_json::from_str(text).expect("Parsed payload");
 
     assert!(payload.is_array());
     let reports = payload.as_array().unwrap();
-    assert!(!reports.is_empty(), "Expected taint report for untrusted input flow");
+    assert!(
+        !reports.is_empty(),
+        "Expected taint report for untrusted input flow"
+    );
     assert_eq!(reports[0]["is_sanitized"], true);
     assert!(reports[0]["certificate"].is_object());
 }
@@ -141,7 +148,9 @@ fn test_mcp_call_acquire_subtree_lease() {
 
     let resp_str = handle_json_rpc_message(&req.to_string()).expect("Response expected");
     let resp: Value = serde_json::from_str(&resp_str).expect("Valid JSON");
-    let text = resp["result"]["content"][0]["text"].as_str().expect("Text payload");
+    let text = resp["result"]["content"][0]["text"]
+        .as_str()
+        .expect("Text payload");
 
     assert!(text.contains("Acquired"));
     assert!(text.contains("crate::mcp_tests::*"));
@@ -168,7 +177,9 @@ fn test_mcp_call_verify_occ_token() {
 
     let resp_str = handle_json_rpc_message(&verify_req.to_string()).expect("Response expected");
     let resp: Value = serde_json::from_str(&resp_str).expect("Valid JSON");
-    let text = resp["result"]["content"][0]["text"].as_str().expect("Text payload");
+    let text = resp["result"]["content"][0]["text"]
+        .as_str()
+        .expect("Text payload");
     assert!(text.contains("\"version\":1"));
 
     // 2. Commit OCC advancement to version 2
@@ -186,9 +197,12 @@ fn test_mcp_call_verify_occ_token() {
         }
     });
 
-    let commit_resp_str = handle_json_rpc_message(&commit_req.to_string()).expect("Response expected");
+    let commit_resp_str =
+        handle_json_rpc_message(&commit_req.to_string()).expect("Response expected");
     let commit_resp: Value = serde_json::from_str(&commit_resp_str).expect("Valid JSON");
-    let commit_text = commit_resp["result"]["content"][0]["text"].as_str().expect("Text payload");
+    let commit_text = commit_resp["result"]["content"][0]["text"]
+        .as_str()
+        .expect("Text payload");
     assert!(commit_text.contains("\"version\":2"));
 }
 
@@ -215,7 +229,9 @@ fn test_mcp_call_morph_ast() {
 
     let resp_str = handle_json_rpc_message(&req.to_string()).expect("Response expected");
     let resp: Value = serde_json::from_str(&resp_str).expect("Valid JSON");
-    let text = resp["result"]["content"][0]["text"].as_str().expect("Text payload");
+    let text = resp["result"]["content"][0]["text"]
+        .as_str()
+        .expect("Text payload");
     let payload: Value = serde_json::from_str(text).expect("Parsed payload");
 
     assert_eq!(payload["success"], true);
@@ -245,7 +261,9 @@ fn test_mcp_call_simd_vector_search() {
 
     let resp_str = handle_json_rpc_message(&req.to_string()).expect("Response expected");
     let resp: Value = serde_json::from_str(&resp_str).expect("Valid JSON");
-    let text = resp["result"]["content"][0]["text"].as_str().expect("Text payload");
+    let text = resp["result"]["content"][0]["text"]
+        .as_str()
+        .expect("Text payload");
     let payload: Value = serde_json::from_str(text).expect("Parsed payload");
 
     assert_eq!(payload["status"], "success");

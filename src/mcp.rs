@@ -14,6 +14,7 @@ use crate::contract::ContractSynthesizer;
 use crate::diff::AstDiffEngine;
 use crate::graph::SymbolGraph;
 use crate::guard::AstGuard;
+use crate::path_guard;
 use crate::slice::{ContextMode, ContextSlicer, DEFAULT_CONTEXT_TOKEN_BUDGET};
 use crate::types::Language;
 use crate::types::ViolationKind;
@@ -997,7 +998,6 @@ pub fn handle_json_rpc_message(raw_json: &str) -> Option<String> {
     }
 }
 
-
 /// Agentic helpers for the new MCP tools (explain_violation, diff_check).
 /// Parse "byte N" out of an AstGuard detail string, e.g. "… at byte 30: `xs[0]`".
 fn parse_byte_offset(detail: &str) -> Option<usize> {
@@ -1121,13 +1121,18 @@ fn changed_line_range(old_lines: &[&str], new_lines: &[&str]) -> Option<(usize, 
     Some((start, end))
 }
 
+fn read_confined_to_string(raw: &str) -> Result<String, String> {
+    let resolved = path_guard::resolve_existing(raw)?;
+    fs::read_to_string(&resolved).map_err(|e| e.to_string())
+}
+
 fn execute_tool(name: &str, args: &Value) -> Value {
     match name {
         "check_safety" => {
             let code = if let Some(c) = args.get("code").and_then(|s| s.as_str()) {
                 c.to_string()
             } else if let Some(p) = args.get("path").and_then(|s| s.as_str()) {
-                match fs::read_to_string(p) {
+                match read_confined_to_string(p) {
                     Ok(c) => c,
                     Err(e) => {
                         return json!({
@@ -1250,7 +1255,16 @@ fn execute_tool(name: &str, args: &Value) -> Value {
                 }
             };
 
-            let graph = SymbolGraph::index_directory(path);
+            let resolved_path = match path_guard::resolve_existing(path) {
+                Ok(p) => p,
+                Err(e) => {
+                    return json!({
+                        "content": [{"type": "text", "text": format!("Error resolving path '{}': {}", path, e)}],
+                        "isError": true
+                    });
+                }
+            };
+            let graph = SymbolGraph::index_directory(&resolved_path);
             let summary = json!({
                 "indexed_path": path,
                 "file_count": graph.file_to_symbols.len(),
@@ -1316,7 +1330,10 @@ fn execute_tool(name: &str, args: &Value) -> Value {
                 }
             };
             let depth = args.get("depth").and_then(|d| d.as_u64()).unwrap_or(2) as usize;
-            let budget_opt = args.get("budget").and_then(|b| b.as_u64()).map(|b| b as usize);
+            let budget_opt = args
+                .get("budget")
+                .and_then(|b| b.as_u64())
+                .map(|b| b as usize);
             let mode_opt = args.get("mode").and_then(|m| m.as_str());
             let lang_str = args
                 .get("language")
@@ -1341,9 +1358,17 @@ fn execute_tool(name: &str, args: &Value) -> Value {
                     ]
                 })
             } else if let Some(path) = args.get("path").and_then(|s| s.as_str()) {
-                let path_obj = std::path::Path::new(path);
+                let path_obj = match path_guard::resolve_existing(path) {
+                    Ok(p) => p,
+                    Err(e) => {
+                        return json!({
+                            "content": [{"type": "text", "text": format!("Error resolving path '{}': {}", path, e)}],
+                            "isError": true
+                        });
+                    }
+                };
                 if path_obj.is_dir() {
-                    let graph = SymbolGraph::index_directory(path);
+                    let graph = SymbolGraph::index_directory(&path_obj);
                     let slice = ContextSlicer::slice_from_graph(&graph, symbol, depth);
                     json!({
                         "content": [
@@ -1354,7 +1379,7 @@ fn execute_tool(name: &str, args: &Value) -> Value {
                         ]
                     })
                 } else {
-                    let code = match fs::read_to_string(path) {
+                    let code = match fs::read_to_string(&path_obj) {
                         Ok(c) => c,
                         Err(e) => {
                             return json!({
@@ -1371,7 +1396,9 @@ fn execute_tool(name: &str, args: &Value) -> Value {
                     let slice = if budget_opt.is_some() || mode_opt.is_some() {
                         let mode = ContextMode::from_str_opt(mode_opt);
                         let budget = budget_opt.unwrap_or(DEFAULT_CONTEXT_TOKEN_BUDGET);
-                        ContextSlicer::slice_with_budget(&code, symbol, depth, file_lang, budget, mode)
+                        ContextSlicer::slice_with_budget(
+                            &code, symbol, depth, file_lang, budget, mode,
+                        )
                     } else {
                         ContextSlicer::slice_from_source(&code, symbol, depth, file_lang)
                     };
@@ -1466,7 +1493,16 @@ fn execute_tool(name: &str, args: &Value) -> Value {
                 .and_then(|s| s.as_str())
                 .unwrap_or(".");
 
-            let graph = SymbolGraph::index_directory(target_path);
+            let resolved_target = match path_guard::resolve_existing(target_path) {
+                Ok(p) => p,
+                Err(e) => {
+                    return json!({
+                        "content": [{"type": "text", "text": format!("Error resolving target_path '{}': {}", target_path, e)}],
+                        "isError": true
+                    });
+                }
+            };
+            let graph = SymbolGraph::index_directory(&resolved_target);
             let resolved = graph.resolve_symbol(symbol, from_file);
 
             json!({
@@ -1493,7 +1529,16 @@ fn execute_tool(name: &str, args: &Value) -> Value {
             let target_path = args.get("path").and_then(|s| s.as_str()).unwrap_or(".");
             let depth = args.get("depth").and_then(|d| d.as_u64()).unwrap_or(2) as usize;
 
-            let graph = SymbolGraph::index_directory(target_path);
+            let resolved_target = match path_guard::resolve_existing(target_path) {
+                Ok(p) => p,
+                Err(e) => {
+                    return json!({
+                        "content": [{"type": "text", "text": format!("Error resolving path '{}': {}", target_path, e)}],
+                        "isError": true
+                    });
+                }
+            };
+            let graph = SymbolGraph::index_directory(&resolved_target);
             let report = graph.calculate_blast_radius(symbol, file, depth);
 
             json!({
@@ -1521,7 +1566,16 @@ fn execute_tool(name: &str, args: &Value) -> Value {
                 .and_then(|s| s.as_str())
                 .unwrap_or(".");
 
-            let graph = SymbolGraph::index_directory(target_path);
+            let resolved_target = match path_guard::resolve_existing(target_path) {
+                Ok(p) => p,
+                Err(e) => {
+                    return json!({
+                        "content": [{"type": "text", "text": format!("Error resolving target_path '{}': {}", target_path, e)}],
+                        "isError": true
+                    });
+                }
+            };
+            let graph = SymbolGraph::index_directory(&resolved_target);
             let refs = graph.find_references(symbol);
 
             json!({
@@ -1555,8 +1609,16 @@ fn execute_tool(name: &str, args: &Value) -> Value {
                 .unwrap_or(DEFAULT_CONTEXT_TOKEN_BUDGET);
             let mode = ContextMode::from_str_opt(args.get("mode").and_then(|m| m.as_str()));
 
-            let file_path = Path::new(target_file);
-            let content = match fs::read_to_string(file_path) {
+            let file_path = match path_guard::resolve_existing(target_file) {
+                Ok(p) => p,
+                Err(e) => {
+                    return json!({
+                        "content": [{"type": "text", "text": format!("Error reading target_file '{}': {}", target_file, e)}],
+                        "isError": true
+                    });
+                }
+            };
+            let content = match fs::read_to_string(&file_path) {
                 Ok(c) => c,
                 Err(e) => {
                     return json!({
@@ -1569,14 +1631,8 @@ fn execute_tool(name: &str, args: &Value) -> Value {
             let ext = file_path.extension().and_then(|e| e.to_str()).unwrap_or("");
             let lang = Language::from_extension(ext);
 
-            let prepared = ContextSlicer::prepare_context(
-                &content,
-                symbol_opt,
-                depth,
-                lang,
-                budget,
-                mode,
-            );
+            let prepared =
+                ContextSlicer::prepare_context(&content, symbol_opt, depth, lang, budget, mode);
 
             let (blast_radius, resolved_symbol) = if let Some(sym) = symbol_opt {
                 let parent_dir = file_path.parent().unwrap_or(Path::new("."));
@@ -1681,8 +1737,8 @@ fn execute_tool(name: &str, args: &Value) -> Value {
                 });
             }
 
-            // Step 2: Read target file
-            let original_content = match fs::read_to_string(file_path_str) {
+            // Step 2: Read target file (confined to workspace root)
+            let original_content = match read_confined_to_string(file_path_str) {
                 Ok(c) => c,
                 Err(e) => {
                     return json!({
@@ -1745,7 +1801,16 @@ fn execute_tool(name: &str, args: &Value) -> Value {
 
             // Step 5: Atomically write to disk (if not dry_run)
             if !dry_run {
-                if let Err(e) = fs::write(file_path_str, &patched_content) {
+                let write_path = match path_guard::resolve_write_target(file_path_str) {
+                    Ok(p) => p,
+                    Err(e) => {
+                        return json!({
+                            "content": [{"type": "text", "text": format!("Error resolving write target '{}': {}", file_path_str, e)}],
+                            "isError": true
+                        });
+                    }
+                };
+                if let Err(e) = path_guard::atomic_write(&write_path, patched_content.as_bytes()) {
                     return json!({
                         "content": [{"type": "text", "text": format!("Error writing patched content to '{}': {}", file_path_str, e)}],
                         "isError": true
@@ -1798,9 +1863,22 @@ fn execute_tool(name: &str, args: &Value) -> Value {
         },
 
         "commit_tx" => match tools_v15_a::handle_commit_tx(args) {
-            Ok(val) => json!({
-                "content": [{"type": "text", "text": serde_json::to_string_pretty(&val).unwrap_or_default()}]
-            }),
+            Ok(val) => {
+                let rollback_failed = val
+                    .get("rollback_failed")
+                    .and_then(|v| v.as_bool())
+                    .unwrap_or(false);
+                if rollback_failed {
+                    json!({
+                        "content": [{"type": "text", "text": serde_json::to_string_pretty(&val).unwrap_or_default()}],
+                        "isError": true
+                    })
+                } else {
+                    json!({
+                        "content": [{"type": "text", "text": serde_json::to_string_pretty(&val).unwrap_or_default()}]
+                    })
+                }
+            }
             Err(err) => json!({
                 "content": [{"type": "text", "text": format!("Error: {}", err)}],
                 "isError": true
@@ -1900,7 +1978,7 @@ fn execute_tool(name: &str, args: &Value) -> Value {
             let content = if let Some(c) = args.get("code").and_then(|s| s.as_str()) {
                 c.to_string()
             } else {
-                match fs::read_to_string(file_path) {
+                match read_confined_to_string(file_path) {
                     Ok(c) => c,
                     Err(e) => {
                         return json!({"content": [{"type": "text", "text": format!("Error reading file '{}': {}", file_path, e)}], "isError": true})
@@ -1928,7 +2006,13 @@ fn execute_tool(name: &str, args: &Value) -> Value {
             let path = args.get("path").and_then(|s| s.as_str()).unwrap_or(".");
             let top_k = args.get("top_k").and_then(|v| v.as_u64()).unwrap_or(5) as usize;
 
-            let graph = SymbolGraph::index_directory(path);
+            let resolved_path = match path_guard::resolve_existing(path) {
+                Ok(p) => p,
+                Err(e) => {
+                    return json!({"content": [{"type": "text", "text": format!("Error resolving path '{}': {}", path, e)}], "isError": true})
+                }
+            };
+            let graph = SymbolGraph::index_directory(&resolved_path);
             let matcher = crate::search::HybridMatcher::new();
             matcher.index_graph(&graph);
             let result = matcher.search(query, top_k);
@@ -1996,7 +2080,7 @@ fn execute_tool(name: &str, args: &Value) -> Value {
             let content = if let Some(c) = args.get("code").and_then(|s| s.as_str()) {
                 c.to_string()
             } else {
-                match fs::read_to_string(file_path) {
+                match read_confined_to_string(file_path) {
                     Ok(c) => c,
                     Err(e) => {
                         return json!({"content": [{"type": "text", "text": format!("Error reading file '{}': {}", file_path, e)}], "isError": true})
@@ -2050,7 +2134,10 @@ fn execute_tool(name: &str, args: &Value) -> Value {
                     return json!({"content": [{"type": "text", "text": "Error: 'expected_version' argument is required"}], "isError": true})
                 }
             };
-            let commit = args.get("commit").and_then(|v| v.as_bool()).unwrap_or(false);
+            let commit = args
+                .get("commit")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
 
             let res = if commit {
                 LEASE_REGISTRY.commit_occ(fqn, expected_version)
@@ -2148,7 +2235,7 @@ fn execute_tool(name: &str, args: &Value) -> Value {
             let code = if let Some(c) = args.get("code").and_then(|s| s.as_str()) {
                 c.to_string()
             } else if let Some(p) = args.get("path").and_then(|s| s.as_str()) {
-                match fs::read_to_string(p) {
+                match read_confined_to_string(p) {
                     Ok(c) => c,
                     Err(e) => {
                         return json!({
@@ -2164,9 +2251,14 @@ fn execute_tool(name: &str, args: &Value) -> Value {
                 });
             };
 
-            let language = args.get("language").and_then(|s| s.as_str()).unwrap_or("rust");
+            let language = args
+                .get("language")
+                .and_then(|s| s.as_str())
+                .unwrap_or("rust");
 
-            let claim: crate::proof_verifier::ProofClaim = if let Some(claim_val) = args.get("claim") {
+            let claim: crate::proof_verifier::ProofClaim = if let Some(claim_val) =
+                args.get("claim")
+            {
                 match serde_json::from_value(claim_val.clone()) {
                     Ok(c) => c,
                     Err(e) => {
@@ -2177,9 +2269,18 @@ fn execute_tool(name: &str, args: &Value) -> Value {
                     }
                 }
             } else {
-                let claim_id = args.get("claim_id").and_then(|s| s.as_str()).unwrap_or("claim-dynamic-01");
-                let target_symbol = args.get("target_symbol").and_then(|s| s.as_str()).unwrap_or("target");
-                let invariant_name = args.get("invariant_name").and_then(|s| s.as_str()).unwrap_or("InvariantSafety");
+                let claim_id = args
+                    .get("claim_id")
+                    .and_then(|s| s.as_str())
+                    .unwrap_or("claim-dynamic-01");
+                let target_symbol = args
+                    .get("target_symbol")
+                    .and_then(|s| s.as_str())
+                    .unwrap_or("target");
+                let invariant_name = args
+                    .get("invariant_name")
+                    .and_then(|s| s.as_str())
+                    .unwrap_or("InvariantSafety");
                 let mut assertions = Vec::new();
                 if let Some(arr) = args.get("assertions").and_then(|v| v.as_array()) {
                     for item in arr {
@@ -2199,8 +2300,13 @@ fn execute_tool(name: &str, args: &Value) -> Value {
                 c
             };
 
-            let result = crate::proof_verifier::ProofVerifierEngine::verify_source(&code, Some(language), &claim);
-            let result_json = serde_json::to_string_pretty(&result).unwrap_or_else(|_| "{}".to_string());
+            let result = crate::proof_verifier::ProofVerifierEngine::verify_source(
+                &code,
+                Some(language),
+                &claim,
+            );
+            let result_json =
+                serde_json::to_string_pretty(&result).unwrap_or_else(|_| "{}".to_string());
             json!({
                 "content": [
                     {
@@ -2215,7 +2321,7 @@ fn execute_tool(name: &str, args: &Value) -> Value {
             let code = if let Some(c) = args.get("code").and_then(|s| s.as_str()) {
                 c.to_string()
             } else if let Some(p) = args.get("path").and_then(|s| s.as_str()) {
-                match fs::read_to_string(p) {
+                match read_confined_to_string(p) {
                     Ok(c) => c,
                     Err(e) => {
                         return json!({
@@ -2331,7 +2437,7 @@ fn execute_tool(name: &str, args: &Value) -> Value {
             let code = if let Some(c) = args.get("code").and_then(|s| s.as_str()) {
                 c.to_string()
             } else if let Some(p) = args.get("path").and_then(|s| s.as_str()) {
-                match fs::read_to_string(p) {
+                match read_confined_to_string(p) {
                     Ok(c) => c,
                     Err(e) => {
                         return json!({
@@ -2348,10 +2454,12 @@ fn execute_tool(name: &str, args: &Value) -> Value {
             };
 
             let policy = parse_mcp_gate_policy(args);
-            let baseline_opt: Option<String> = if let Some(bc) = args.get("baseline_code").and_then(|s| s.as_str()) {
+            let baseline_opt: Option<String> = if let Some(bc) =
+                args.get("baseline_code").and_then(|s| s.as_str())
+            {
                 Some(bc.to_string())
             } else if let Some(bp) = args.get("baseline_path").and_then(|s| s.as_str()) {
-                match fs::read_to_string(bp) {
+                match read_confined_to_string(bp) {
                     Ok(c) => Some(c),
                     Err(e) => {
                         return json!({
@@ -2477,7 +2585,10 @@ mod tests {
         let parsed: Value = serde_json::from_str(&resp).unwrap();
         assert_eq!(parsed["id"], 1);
         assert_eq!(parsed["result"]["serverInfo"]["name"], "locus-engine");
-        assert_eq!(parsed["result"]["serverInfo"]["version"], env!("CARGO_PKG_VERSION"));
+        assert_eq!(
+            parsed["result"]["serverInfo"]["version"],
+            env!("CARGO_PKG_VERSION")
+        );
     }
 
     #[test]
@@ -2962,6 +3073,26 @@ mod tests {
 
     #[test]
     fn test_mcp_tool_call_tx_lifecycle() {
+        struct TempDirGuard(std::path::PathBuf);
+        impl Drop for TempDirGuard {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_dir_all(&self.0);
+            }
+        }
+
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let rel_dir = format!(
+            "target/test_tmp/mcp_tx_lifecycle_{}_{}",
+            std::process::id(),
+            nanos
+        );
+        let _guard = TempDirGuard(std::path::PathBuf::from(&rel_dir));
+        let rel_file = format!("{}/dummy_math.rs", rel_dir);
+        let staged_code = "pub fn add_staged(a: i32, b: i32) -> i32 { a + b }";
+
         let begin_req = r#"{"jsonrpc":"2.0","id":100,"method":"tools/call","params":{"name":"begin_tx","arguments":{}}}"#;
         let resp = handle_json_rpc_message(begin_req).expect("Response expected");
         let parsed: Value = serde_json::from_str(&resp).unwrap();
@@ -2978,8 +3109,8 @@ mod tests {
                 "name": "stage_tx",
                 "arguments": {
                     "tx_id": tx_id,
-                    "file_path": "src/dummy_math.rs",
-                    "content": "pub fn add_staged(a: i32, b: i32) -> i32 { a + b }",
+                    "file_path": rel_file,
+                    "content": staged_code,
                     "language": "rust"
                 }
             }
@@ -3006,6 +3137,10 @@ mod tests {
         let text = parsed["result"]["content"][0]["text"].as_str().unwrap();
         let val: Value = serde_json::from_str(text).unwrap();
         assert_eq!(val["passed_verification"], true);
+        assert_eq!(
+            std::fs::read_to_string(&rel_file).expect("Committed file must exist"),
+            staged_code
+        );
     }
 
     #[test]
@@ -3195,7 +3330,9 @@ mod tests {
         let resp = handle_json_rpc_message(req).expect("Response expected");
         let parsed: Value = serde_json::from_str(&resp).unwrap();
         let text = parsed["result"]["content"][0]["text"].as_str().unwrap();
-        assert!(text.contains("\"status\":\"success\"") || text.contains("\"status\": \"success\""));
+        assert!(
+            text.contains("\"status\":\"success\"") || text.contains("\"status\": \"success\"")
+        );
     }
 
     #[test]

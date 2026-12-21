@@ -307,7 +307,23 @@ fn test_auto_remediation_jsx_and_null_deref() {
 
 #[test]
 fn test_acid_workspace_transaction_commit_and_rollback() {
-    let temp_dir = std::env::temp_dir().join("locus_tx_test");
+    struct TempDirGuard(std::path::PathBuf);
+    impl Drop for TempDirGuard {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let temp_dir = std::path::PathBuf::from(format!(
+        "target/test_tmp/locus_tx_test_{}_{}",
+        std::process::id(),
+        nanos
+    ));
+    let _guard = TempDirGuard(temp_dir.clone());
     let _ = fs::remove_dir_all(&temp_dir);
     fs::create_dir_all(&temp_dir).unwrap();
 
@@ -350,7 +366,4 @@ fn test_acid_workspace_transaction_commit_and_rollback() {
     // Crucial ACID guarantee: file_a MUST retain original valid_code_a on disk (no drift!)
     assert_eq!(fs::read_to_string(&file_a).unwrap(), valid_code_a);
     assert_eq!(fs::read_to_string(&file_b).unwrap(), valid_code_b);
-
-    // Cleanup
-    let _ = fs::remove_dir_all(&temp_dir);
 }

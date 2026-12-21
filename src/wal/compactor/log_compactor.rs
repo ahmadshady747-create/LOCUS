@@ -70,26 +70,36 @@ impl WalLogCompactor {
         let compacted_tx_id = TxId::new("compacted_state", latest_seq);
 
         // BeginTx frame
-        let begin_encoded = BinaryFrameCodec::encode_frame(WalFrameType::BeginTx, compacted_tx_id, &[])
-            .map_err(|e| CompactorError::CorruptedSegment(e.to_string()))?;
+        let begin_encoded =
+            BinaryFrameCodec::encode_frame(WalFrameType::BeginTx, compacted_tx_id, &[])
+                .map_err(|e| CompactorError::CorruptedSegment(e.to_string()))?;
         compacted_bytes.extend_from_slice(&begin_encoded);
 
         // SubtreeMutation frames for surviving mutations
         let mut sorted_mutations: Vec<_> = latest_mutations.values().collect();
-        sorted_mutations.sort_by(|a, b| a.file_path.cmp(&b.file_path).then(a.symbol_id.cmp(&b.symbol_id)));
+        sorted_mutations.sort_by(|a, b| {
+            a.file_path
+                .cmp(&b.file_path)
+                .then(a.symbol_id.cmp(&b.symbol_id))
+        });
 
         for mutation in &sorted_mutations {
             let payload_bytes = mutation
                 .to_bytes()
                 .map_err(|e| CompactorError::CorruptedSegment(e.to_string()))?;
-            let mut_encoded = BinaryFrameCodec::encode_frame(WalFrameType::SubtreeMutation, compacted_tx_id, &payload_bytes)
-                .map_err(|e| CompactorError::CorruptedSegment(e.to_string()))?;
+            let mut_encoded = BinaryFrameCodec::encode_frame(
+                WalFrameType::SubtreeMutation,
+                compacted_tx_id,
+                &payload_bytes,
+            )
+            .map_err(|e| CompactorError::CorruptedSegment(e.to_string()))?;
             compacted_bytes.extend_from_slice(&mut_encoded);
         }
 
         // CommitTx frame
-        let commit_encoded = BinaryFrameCodec::encode_frame(WalFrameType::CommitTx, compacted_tx_id, &[])
-            .map_err(|e| CompactorError::CorruptedSegment(e.to_string()))?;
+        let commit_encoded =
+            BinaryFrameCodec::encode_frame(WalFrameType::CommitTx, compacted_tx_id, &[])
+                .map_err(|e| CompactorError::CorruptedSegment(e.to_string()))?;
         compacted_bytes.extend_from_slice(&commit_encoded);
 
         let surviving_mutations_count = latest_mutations.len();
@@ -108,7 +118,9 @@ impl WalLogCompactor {
     }
 
     /// Compacts all log segments in `wal_directory` and generates a persistent `CheckpointSnapshot`.
-    pub fn compact_directory(&self) -> Result<(CheckpointSnapshot, CompactorStats), CompactorError> {
+    pub fn compact_directory(
+        &self,
+    ) -> Result<(CheckpointSnapshot, CompactorStats), CompactorError> {
         if self
             .is_compacting
             .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
@@ -123,7 +135,9 @@ impl WalLogCompactor {
     }
 
     /// Internal execution of directory compaction.
-    fn execute_directory_compaction(&self) -> Result<(CheckpointSnapshot, CompactorStats), CompactorError> {
+    fn execute_directory_compaction(
+        &self,
+    ) -> Result<(CheckpointSnapshot, CompactorStats), CompactorError> {
         let start = Instant::now();
 
         if !self.config.wal_directory.exists() {
@@ -151,8 +165,13 @@ impl WalLogCompactor {
         let mut aggregated_bytes = Vec::new();
 
         for seg_path in &segment_files {
-            let mut file = File::open(seg_path)
-                .map_err(|e| CompactorError::IoError(format!("Failed to read segment {}: {}", seg_path.display(), e)))?;
+            let mut file = File::open(seg_path).map_err(|e| {
+                CompactorError::IoError(format!(
+                    "Failed to read segment {}: {}",
+                    seg_path.display(),
+                    e
+                ))
+            })?;
             let mut buf = Vec::new();
             file.read_to_end(&mut buf)
                 .map_err(|e| CompactorError::IoError(e.to_string()))?;
@@ -176,7 +195,10 @@ impl WalLogCompactor {
         )?;
 
         // 5. Write single compacted replacement segment
-        let compacted_segment_path = self.config.wal_directory.join("segment_compacted_00000001.wal");
+        let compacted_segment_path = self
+            .config
+            .wal_directory
+            .join("segment_compacted_00000001.wal");
         let mut comp_file = OpenOptions::new()
             .create(true)
             .write(true)
@@ -204,14 +226,17 @@ impl WalLogCompactor {
             self.config.max_retained_checkpoints,
         );
 
-        stats.bytes_reclaimed = total_uncompacted_bytes.saturating_sub(compacted_bytes.len() as u64);
+        stats.bytes_reclaimed =
+            total_uncompacted_bytes.saturating_sub(compacted_bytes.len() as u64);
         stats.compaction_duration_ms = start.elapsed().as_secs_f64() * 1000.0;
 
         Ok((snapshot, stats))
     }
 
     /// Spawns background worker thread to execute compaction without blocking swarm IPC channels.
-    pub fn spawn_background_compaction(&self) -> JoinHandle<Result<(CheckpointSnapshot, CompactorStats), CompactorError>> {
+    pub fn spawn_background_compaction(
+        &self,
+    ) -> JoinHandle<Result<(CheckpointSnapshot, CompactorStats), CompactorError>> {
         let compactor = self.clone();
         thread::spawn(move || compactor.compact_directory())
     }

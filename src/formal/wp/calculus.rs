@@ -5,15 +5,16 @@
 
 #![forbid(unsafe_code)]
 
-use crate::formal::wp::types::{
-    AstExpression, AstStatement, SemanticPredicate,
-};
+use crate::formal::wp::types::{AstExpression, AstStatement, SemanticPredicate};
 
 pub struct WeakestPreconditionEngine;
 
 impl WeakestPreconditionEngine {
     /// Computes the weakest precondition wp(S, Q) for a statement S and postcondition Q.
-    pub fn compute_wp(statement: &AstStatement, postcondition: &SemanticPredicate) -> SemanticPredicate {
+    pub fn compute_wp(
+        statement: &AstStatement,
+        postcondition: &SemanticPredicate,
+    ) -> SemanticPredicate {
         match statement {
             AstStatement::Skip => postcondition.clone(),
 
@@ -78,9 +79,7 @@ impl WeakestPreconditionEngine {
                 };
                 Some(divisor_guard)
             }
-            AstExpression::Add(a, b)
-            | AstExpression::Sub(a, b)
-            | AstExpression::Mul(a, b) => {
+            AstExpression::Add(a, b) | AstExpression::Sub(a, b) | AstExpression::Mul(a, b) => {
                 let g1 = Self::extract_division_guards(a);
                 let g2 = Self::extract_division_guards(b);
                 match (g1, g2) {

@@ -5,8 +5,8 @@
 
 #![forbid(unsafe_code)]
 
-use std::sync::LazyLock;
 use regex::Regex;
+use std::sync::LazyLock;
 
 use crate::intent::socratic::types::{EdgeCaseKind, EdgeCaseViolation};
 
@@ -32,7 +32,10 @@ static RE_CONCURRENCY_GUARDS: LazyLock<Regex> = LazyLock::new(|| {
 
 // 3. Lookup / Indexing / Collection operations lacking nullability or boundary handling
 static RE_LOOKUP_OPS: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)\b(find|get|lookup|query|search|index|arr\[|slice|first|last|item_at|element)\b").unwrap()
+    Regex::new(
+        r"(?i)\b(find|get|lookup|query|search|index|arr\[|slice|first|last|item_at|element)\b",
+    )
+    .unwrap()
 });
 static RE_BOUNDARY_GUARDS: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)\b(empty|none|not_found|null|nil|optional|default|fallback|bounds|exists|404|unwrap_or)\b").unwrap()
@@ -51,7 +54,8 @@ static RE_INPUT_OPS: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)\b(user_input|param|parameter|form_data|url|route_param|query_param|payload|sql_query|command)\b").unwrap()
 });
 static RE_INPUT_GUARDS: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)\b(validate|sanitize|schema|escape|parameterized|guard|filter|check|verify)\b").unwrap()
+    Regex::new(r"(?i)\b(validate|sanitize|schema|escape|parameterized|guard|filter|check|verify)\b")
+        .unwrap()
 });
 
 // ---------------------------------------------------------------------------
@@ -122,27 +126,35 @@ mod tests {
     fn test_detects_missing_error_handling() {
         let prompt = "Fetch the user profile from the remote REST API and parse JSON response";
         let violations = EdgeCaseDetector::detect(prompt);
-        assert!(violations.iter().any(|v| v.kind == EdgeCaseKind::MissingErrorHandling));
+        assert!(violations
+            .iter()
+            .any(|v| v.kind == EdgeCaseKind::MissingErrorHandling));
     }
 
     #[test]
     fn test_no_violation_when_error_handling_specified() {
         let prompt = "Fetch user profile from API, return Result<User, ApiError> and handle network timeout gracefully";
         let violations = EdgeCaseDetector::detect(prompt);
-        assert!(!violations.iter().any(|v| v.kind == EdgeCaseKind::MissingErrorHandling));
+        assert!(!violations
+            .iter()
+            .any(|v| v.kind == EdgeCaseKind::MissingErrorHandling));
     }
 
     #[test]
     fn test_detects_concurrency_gap() {
         let prompt = "Spawn 10 background worker tasks to process the job queue concurrently";
         let violations = EdgeCaseDetector::detect(prompt);
-        assert!(violations.iter().any(|v| v.kind == EdgeCaseKind::ConcurrencyGap));
+        assert!(violations
+            .iter()
+            .any(|v| v.kind == EdgeCaseKind::ConcurrencyGap));
     }
 
     #[test]
     fn test_detects_lookup_boundary_gap() {
         let prompt = "Get user from array by index and return their name";
         let violations = EdgeCaseDetector::detect(prompt);
-        assert!(violations.iter().any(|v| v.kind == EdgeCaseKind::NullabilityBoundaryGap));
+        assert!(violations
+            .iter()
+            .any(|v| v.kind == EdgeCaseKind::NullabilityBoundaryGap));
     }
 }

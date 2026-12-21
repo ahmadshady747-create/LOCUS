@@ -12,9 +12,7 @@ pub mod work_stealing_pool;
 
 pub use budget_manager::{ComputeBudgetManager, FrameReport};
 pub use heterogeneous_dispatcher::HeterogeneousDispatcher;
-pub use types::{
-    ComputeBackend, ComputeTask, FramePacingMode, SchedulerError, TaskRouteDecision,
-};
+pub use types::{ComputeBackend, ComputeTask, FramePacingMode, SchedulerError, TaskRouteDecision};
 pub use work_stealing_pool::WorkStealingPool;
 
 // ---------------------------------------------------------------------------
@@ -55,7 +53,15 @@ mod tests {
         // Latency benchmark for 1000 dispatches
         let start = Instant::now();
         for i in 0..1000 {
-            let task = ComputeTask::new("BenchTask", i, (i % 5000) as usize, i % 2 == 0, i % 3 == 0, 1, 10);
+            let task = ComputeTask::new(
+                "BenchTask",
+                i,
+                (i % 5000) as usize,
+                i % 2 == 0,
+                i % 3 == 0,
+                1,
+                10,
+            );
             let _ = dispatcher.dispatch_task(&task);
         }
         let elapsed = start.elapsed();
@@ -111,7 +117,11 @@ mod tests {
         }
 
         assert_eq!(total_processed, 8000, "All 8,000 tasks must be processed");
-        assert_eq!(pool.total_pending_tasks(), 0, "No pending tasks should remain");
+        assert_eq!(
+            pool.total_pending_tasks(),
+            0,
+            "No pending tasks should remain"
+        );
         assert!(
             pool.total_stolen_count() > 0,
             "Work-stealing must occur across idle workers (stolen: {})",
@@ -160,7 +170,15 @@ mod tests {
 
         let start = Instant::now();
         for i in 0..50_000 {
-            let task = ComputeTask::new("StressTask", i, (i % 4096) as usize, i % 5 == 0, i % 3 == 0, (i % 4) as u8, 1);
+            let task = ComputeTask::new(
+                "StressTask",
+                i,
+                (i % 4096) as usize,
+                i % 5 == 0,
+                i % 3 == 0,
+                (i % 4) as u8,
+                1,
+            );
             let _decision = dispatcher.dispatch_task(&task);
             pool.schedule_balanced(task);
         }

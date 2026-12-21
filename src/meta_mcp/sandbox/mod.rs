@@ -47,13 +47,18 @@ mod tests {
             "ast_uppercase_transformer",
             "Transforms source code tokens to uppercase",
             schema,
-            vec![ToolCapability::ReadWorkspace, ToolCapability::ExecuteAstTransform],
+            vec![
+                ToolCapability::ReadWorkspace,
+                ToolCapability::ExecuteAstTransform,
+            ],
             safe_body,
         )
         .expect("Synthesis succeeds");
 
         assert!(spec.is_verified);
-        let tool_id = registry.register_tool(spec.clone()).expect("Registration succeeds");
+        let tool_id = registry
+            .register_tool(spec.clone())
+            .expect("Registration succeeds");
         assert_eq!(tool_id, spec.id);
 
         // Execute tool inside capability-guarded sandbox
@@ -61,7 +66,10 @@ mod tests {
             "source_code": "fn main() { println!(\"hello\"); }"
         });
 
-        let granted = vec![ToolCapability::ReadWorkspace, ToolCapability::ExecuteAstTransform];
+        let granted = vec![
+            ToolCapability::ReadWorkspace,
+            ToolCapability::ExecuteAstTransform,
+        ];
         let result = ToolSandboxRunner::execute_isolated(&spec, &args, &granted)
             .expect("Sandbox execution succeeds");
 
@@ -121,7 +129,10 @@ mod tests {
         let res = ToolSandboxRunner::execute_isolated(&spec, &args, &granted);
         assert!(res.is_err(), "Must enforce timeout limit");
         match res.unwrap_err() {
-            SandboxError::ExecutionTimeout { tool_name, timeout_ms } => {
+            SandboxError::ExecutionTimeout {
+                tool_name,
+                timeout_ms,
+            } => {
                 assert_eq!(tool_name, "timeout_prone_tool");
                 assert_eq!(timeout_ms, 100);
             }
@@ -146,7 +157,10 @@ mod tests {
             bad_body,
         );
 
-        assert!(res.is_err(), "Must reject tool with AST invariant violations");
+        assert!(
+            res.is_err(),
+            "Must reject tool with AST invariant violations"
+        );
         match res.unwrap_err() {
             SandboxError::ToolValidationFailed(detail) => {
                 assert!(!detail.is_empty());

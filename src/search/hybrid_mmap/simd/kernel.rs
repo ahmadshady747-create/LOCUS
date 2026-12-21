@@ -18,8 +18,8 @@ impl SimdMathKernel {
         let a_slice = &a[..min_len];
         let b_slice = &b[..min_len];
 
-        let mut a_chunks = a_slice.chunks_exact(8);
-        let mut b_chunks = b_slice.chunks_exact(8);
+        let (a_chunks, rem_a) = a_slice.as_chunks::<8>();
+        let (b_chunks, rem_b) = b_slice.as_chunks::<8>();
 
         let mut s0 = 0.0f32;
         let mut s1 = 0.0f32;
@@ -30,7 +30,7 @@ impl SimdMathKernel {
         let mut s6 = 0.0f32;
         let mut s7 = 0.0f32;
 
-        while let (Some(ca), Some(cb)) = (a_chunks.next(), b_chunks.next()) {
+        for (ca, cb) in a_chunks.iter().zip(b_chunks.iter()) {
             s0 += ca[0] * cb[0];
             s1 += ca[1] * cb[1];
             s2 += ca[2] * cb[2];
@@ -44,8 +44,6 @@ impl SimdMathKernel {
         let mut sum = (s0 + s1 + s2 + s3) + (s4 + s5 + s6 + s7);
 
         // Process scalar remainder elements
-        let rem_a = a_chunks.remainder();
-        let rem_b = b_chunks.remainder();
         for i in 0..rem_a.len().min(rem_b.len()) {
             sum += rem_a[i] * rem_b[i];
         }
@@ -71,8 +69,8 @@ impl SimdMathKernel {
         let a_slice = &a[..min_len];
         let b_slice = &b[..min_len];
 
-        let mut a_chunks = a_slice.chunks_exact(8);
-        let mut b_chunks = b_slice.chunks_exact(8);
+        let (a_chunks, rem_a) = a_slice.as_chunks::<8>();
+        let (b_chunks, rem_b) = b_slice.as_chunks::<8>();
 
         let mut dot0 = 0.0f32;
         let mut dot1 = 0.0f32;
@@ -101,7 +99,7 @@ impl SimdMathKernel {
         let mut nb6 = 0.0f32;
         let mut nb7 = 0.0f32;
 
-        while let (Some(ca), Some(cb)) = (a_chunks.next(), b_chunks.next()) {
+        for (ca, cb) in a_chunks.iter().zip(b_chunks.iter()) {
             dot0 += ca[0] * cb[0];
             dot1 += ca[1] * cb[1];
             dot2 += ca[2] * cb[2];
@@ -134,8 +132,6 @@ impl SimdMathKernel {
         let mut norm_a_sq = (na0 + na1 + na2 + na3) + (na4 + na5 + na6 + na7);
         let mut norm_b_sq = (nb0 + nb1 + nb2 + nb3) + (nb4 + nb5 + nb6 + nb7);
 
-        let rem_a = a_chunks.remainder();
-        let rem_b = b_chunks.remainder();
         for i in 0..rem_a.len().min(rem_b.len()) {
             let va = rem_a[i];
             let vb = rem_b[i];
@@ -167,8 +163,8 @@ impl SimdMathKernel {
         let a_slice = &a[..min_len];
         let b_slice = &b[..min_len];
 
-        let mut a_chunks = a_slice.chunks_exact(8);
-        let mut b_chunks = b_slice.chunks_exact(8);
+        let (a_chunks, rem_a) = a_slice.as_chunks::<8>();
+        let (b_chunks, rem_b) = b_slice.as_chunks::<8>();
 
         let mut d0 = 0.0f32;
         let mut d1 = 0.0f32;
@@ -179,7 +175,7 @@ impl SimdMathKernel {
         let mut d6 = 0.0f32;
         let mut d7 = 0.0f32;
 
-        while let (Some(ca), Some(cb)) = (a_chunks.next(), b_chunks.next()) {
+        for (ca, cb) in a_chunks.iter().zip(b_chunks.iter()) {
             let diff0 = ca[0] - cb[0];
             let diff1 = ca[1] - cb[1];
             let diff2 = ca[2] - cb[2];
@@ -201,8 +197,6 @@ impl SimdMathKernel {
 
         let mut dist = (d0 + d1 + d2 + d3) + (d4 + d5 + d6 + d7);
 
-        let rem_a = a_chunks.remainder();
-        let rem_b = b_chunks.remainder();
         for i in 0..rem_a.len().min(rem_b.len()) {
             let diff = rem_a[i] - rem_b[i];
             dist += diff * diff;

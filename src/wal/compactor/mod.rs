@@ -39,7 +39,8 @@ mod tests {
         let mut raw_bytes = Vec::new();
         for i in 0..total_txs {
             let tx_id = TxId::new("tx", i as u64);
-            let begin_encoded = BinaryFrameCodec::encode_frame(WalFrameType::BeginTx, tx_id, &[]).unwrap();
+            let begin_encoded =
+                BinaryFrameCodec::encode_frame(WalFrameType::BeginTx, tx_id, &[]).unwrap();
             raw_bytes.extend_from_slice(&begin_encoded);
 
             let key_idx = i % num_unique_keys;
@@ -47,12 +48,19 @@ mod tests {
             let symbol_id = (key_idx as u64) + 100;
             let replacement = format!("// Version {} of item {}", i, key_idx);
 
-            let payload = WalMutationPayload::new(file_path, symbol_id, (0, 100), replacement, i as u64);
+            let payload =
+                WalMutationPayload::new(file_path, symbol_id, (0, 100), replacement, i as u64);
             let payload_bytes = payload.to_bytes().unwrap();
-            let mut_encoded = BinaryFrameCodec::encode_frame(WalFrameType::SubtreeMutation, tx_id, &payload_bytes).unwrap();
+            let mut_encoded = BinaryFrameCodec::encode_frame(
+                WalFrameType::SubtreeMutation,
+                tx_id,
+                &payload_bytes,
+            )
+            .unwrap();
             raw_bytes.extend_from_slice(&mut_encoded);
 
-            let commit_encoded = BinaryFrameCodec::encode_frame(WalFrameType::CommitTx, tx_id, &[]).unwrap();
+            let commit_encoded =
+                BinaryFrameCodec::encode_frame(WalFrameType::CommitTx, tx_id, &[]).unwrap();
             raw_bytes.extend_from_slice(&commit_encoded);
         }
         raw_bytes
@@ -67,8 +75,8 @@ mod tests {
         let initial_size = raw_bytes.len();
         assert!(initial_size > 0);
 
-        let (compacted_bytes, stats) = WalLogCompactor::compact_bytes(&raw_bytes)
-            .expect("Compaction must succeed");
+        let (compacted_bytes, stats) =
+            WalLogCompactor::compact_bytes(&raw_bytes).expect("Compaction must succeed");
 
         assert_eq!(stats.total_input_mutations, 1000);
         assert_eq!(stats.surviving_mutations_count, num_unique_keys);
@@ -80,7 +88,8 @@ mod tests {
         );
 
         // Verify compacted bytes validity
-        let scan_res = WalLogScanner::scan_bytes(&compacted_bytes).expect("Scanning compacted bytes must succeed");
+        let scan_res = WalLogScanner::scan_bytes(&compacted_bytes)
+            .expect("Scanning compacted bytes must succeed");
         assert_eq!(scan_res.transactions.len(), 1);
         let compacted_tx = &scan_res.transactions[0];
         assert!(compacted_tx.is_committed());
@@ -96,8 +105,9 @@ mod tests {
         let seq = 42;
         let cst_root_hash = 0x9876543210abcdef;
 
-        let snapshot = CheckpointIssuer::issue_checkpoint(seq, cst_root_hash, dummy_state, &temp_dir)
-            .expect("Snapshot issuance succeeds");
+        let snapshot =
+            CheckpointIssuer::issue_checkpoint(seq, cst_root_hash, dummy_state, &temp_dir)
+                .expect("Snapshot issuance succeeds");
 
         assert_eq!(snapshot.sequence_number, seq);
         assert_eq!(snapshot.cst_root_hash, cst_root_hash);
@@ -142,12 +152,23 @@ mod tests {
 
         // Concurrently pass messages on the ring channel
         for i in 0..1000 {
-            let msg = SwarmMessage::new(1, 2, i as u64, SwarmMessageType::TaskProgress, vec![1, 2, 3]);
-            ring_channel.try_send(msg).expect("Ring channel send succeeds");
+            let msg = SwarmMessage::new(
+                1,
+                2,
+                i as u64,
+                SwarmMessageType::TaskProgress,
+                vec![1, 2, 3],
+            );
+            ring_channel
+                .try_send(msg)
+                .expect("Ring channel send succeeds");
             messages_sent.fetch_add(1, Ordering::Relaxed);
         }
 
-        let (snap, stats) = handle.join().unwrap().expect("Background compaction succeeds");
+        let (snap, stats) = handle
+            .join()
+            .unwrap()
+            .expect("Background compaction succeeds");
         assert_eq!(stats.surviving_mutations_count, 4);
         assert!(snap.sequence_number > 0);
         assert_eq!(messages_sent.load(Ordering::Relaxed), 1000);
@@ -174,7 +195,10 @@ mod tests {
         let total_ms = start.elapsed().as_secs_f64() * 1000.0;
         let avg_latency_ms = total_ms / (iterations as f64);
 
-        println!("⚡ Average WAL Log Compaction Latency: {:.4}ms", avg_latency_ms);
+        println!(
+            "⚡ Average WAL Log Compaction Latency: {:.4}ms",
+            avg_latency_ms
+        );
 
         let budget = if cfg!(debug_assertions) { 15.0 } else { 1.0 };
         assert!(

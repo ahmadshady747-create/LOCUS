@@ -80,7 +80,10 @@ mod tests {
         let elapsed = start.elapsed();
         let avg_us = (elapsed.as_micros() as f64) / (iterations as f64);
 
-        println!("⚡ Average Terminal HUD Frame Render Latency: {:.3} µs", avg_us);
+        println!(
+            "⚡ Average Terminal HUD Frame Render Latency: {:.3} µs",
+            avg_us
+        );
 
         let budget_us = if cfg!(debug_assertions) { 500.0 } else { 50.0 };
         assert!(

@@ -82,7 +82,9 @@ impl CompactorStats {
         if self.total_input_mutations == 0 {
             0.0
         } else {
-            let reduced = self.total_input_mutations.saturating_sub(self.surviving_mutations_count);
+            let reduced = self
+                .total_input_mutations
+                .saturating_sub(self.surviving_mutations_count);
             (reduced as f64 / self.total_input_mutations as f64) * 100.0
         }
     }

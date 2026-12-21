@@ -17,7 +17,9 @@ pub fn handle_semantic_analyze(args: &Value) -> Result<Value, String> {
     let code = if let Some(c) = args.get("code").and_then(|s| s.as_str()) {
         c.to_string()
     } else if let Some(p) = args.get("path").and_then(|s| s.as_str()) {
-        fs::read_to_string(p)
+        let resolved = crate::path_guard::resolve_existing(p)
+            .map_err(|e| format!("Failed to resolve source file at '{}': {}", p, e))?;
+        fs::read_to_string(&resolved)
             .map_err(|e| format!("Failed to read source file at '{}': {}", p, e))?
     } else {
         return Err("Missing required argument: specify either 'code' or 'path'".to_string());
@@ -52,10 +54,7 @@ pub fn handle_semantic_analyze(args: &Value) -> Result<Value, String> {
     let analyzer = LocusSemanticAnalyzer::new();
     let report = analyzer.analyze_source(&code, lang);
 
-    let include_sarif = args
-        .get("sarif")
-        .and_then(|v| v.as_bool())
-        .unwrap_or(false);
+    let include_sarif = args.get("sarif").and_then(|v| v.as_bool()).unwrap_or(false);
 
     let mut response = json!({
         "status": if report.passed { "passed" } else { "violations_detected" },

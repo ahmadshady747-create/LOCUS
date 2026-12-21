@@ -89,6 +89,13 @@ pub fn handle_commit_tx(args: &Value) -> Result<Value, String> {
         .ok_or_else(|| format!("Transaction '{}' not found", tx_id))?;
 
     let report = tx.commit();
+    let rollback_errors: Vec<&str> = report
+        .violations
+        .iter()
+        .filter(|v| v.starts_with("Rollback error:"))
+        .map(String::as_str)
+        .collect();
+    let rollback_failed = !rollback_errors.is_empty();
 
     Ok(json!({
         "tx_id": report.tx_id.0,
@@ -97,6 +104,8 @@ pub fn handle_commit_tx(args: &Value) -> Result<Value, String> {
         "total_staged_files": report.total_staged_files,
         "committed_files": report.committed_files,
         "violations": report.violations,
+        "rollback_failed": rollback_failed,
+        "rollback_errors": rollback_errors,
         "latency_ms": report.latency_ms
     }))
 }

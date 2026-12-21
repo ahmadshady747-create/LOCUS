@@ -52,16 +52,17 @@ impl ToolSandboxRunner {
             });
         }
 
-        // 5. Check for intentional test timeout trigger in arguments
-        if let Some(force_timeout) = arguments.get("__force_timeout_ms") {
-            if let Some(ms) = force_timeout.as_u64() {
-                if ms > tool_spec.resource_limits.timeout_ms {
-                    return Err(SandboxError::ExecutionTimeout {
-                        tool_name: tool_spec.name.clone(),
-                        timeout_ms: tool_spec.resource_limits.timeout_ms,
-                    });
-                }
-            }
+        // 5. Check for intentional test timeout trigger in arguments (unit tests only)
+        #[cfg(test)]
+        if arguments
+            .get("__force_timeout_ms")
+            .and_then(|v| v.as_u64())
+            .is_some_and(|ms| ms > tool_spec.resource_limits.timeout_ms)
+        {
+            return Err(SandboxError::ExecutionTimeout {
+                tool_name: tool_spec.name.clone(),
+                timeout_ms: tool_spec.resource_limits.timeout_ms,
+            });
         }
 
         // 6. Execute Dynamic Tool Logic

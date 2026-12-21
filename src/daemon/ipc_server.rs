@@ -142,7 +142,8 @@ impl IpcDaemonServer {
                         header_buf[15],
                     ]) as usize;
 
-                    let mut full_frame = Vec::with_capacity(IpcFrameCodec::HEADER_SIZE + payload_len);
+                    let mut full_frame =
+                        Vec::with_capacity(IpcFrameCodec::HEADER_SIZE + payload_len);
                     full_frame.extend_from_slice(&header_buf);
 
                     if payload_len > 0 {

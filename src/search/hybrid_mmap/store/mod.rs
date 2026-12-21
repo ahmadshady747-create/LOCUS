@@ -89,9 +89,16 @@ mod tests {
 
         let reader = MmapVectorReader::open_from_bytes(raw_bytes).unwrap();
         let res = reader.read_vector_by_index(0);
-        assert!(res.is_err(), "Tampered vector must trigger checksum mismatch");
+        assert!(
+            res.is_err(),
+            "Tampered vector must trigger checksum mismatch"
+        );
         match res.unwrap_err() {
-            VectorStoreError::ChecksumMismatch { vector_id, expected, calculated } => {
+            VectorStoreError::ChecksumMismatch {
+                vector_id,
+                expected,
+                calculated,
+            } => {
                 assert_eq!(vector_id, VectorId::new("SymTamper", 1));
                 assert_ne!(expected, calculated);
             }
@@ -127,7 +134,9 @@ mod tests {
         assert_eq!(slice_a.len(), 384 * 4);
 
         // Test direct dot product: (1.0*3.0) + (2.0*4.0) = 3 + 8 = 11.0
-        let dot = reader.dot_product_direct(0, 1).expect("Dot product succeeds");
+        let dot = reader
+            .dot_product_direct(0, 1)
+            .expect("Dot product succeeds");
         assert!((dot - 11.0f32).abs() < 1e-6);
     }
 

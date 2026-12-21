@@ -24,6 +24,8 @@ pub struct SymbolDocument {
 }
 
 impl SymbolDocument {
+    // Public constructor signature kept intact to preserve compatibility with callers/tests.
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         symbol_id: u64,
         file_path: impl Into<String>,
@@ -105,7 +107,10 @@ impl LexicalKeywordMatcher {
     /// Indexes a symbol document into the BM25 inverted index.
     pub fn index_document(&mut self, doc: SymbolDocument) {
         let mut combined_text = String::with_capacity(
-            doc.symbol_name.len() * 3 + doc.signature.len() + doc.doc_comment.len() + doc.body_snippet.len()
+            doc.symbol_name.len() * 3
+                + doc.signature.len()
+                + doc.doc_comment.len()
+                + doc.body_snippet.len(),
         );
 
         // Weight symbol name heavily by repeating it
@@ -147,7 +152,12 @@ impl LexicalKeywordMatcher {
     }
 
     /// Performs BM25 scoring across matching candidate documents.
-    pub fn search(&self, query_text: &str, filter: &SearchFilter, limit: usize) -> Vec<LexicalCandidate> {
+    pub fn search(
+        &self,
+        query_text: &str,
+        filter: &SearchFilter,
+        limit: usize,
+    ) -> Vec<LexicalCandidate> {
         if self.documents.is_empty() {
             return Vec::new();
         }

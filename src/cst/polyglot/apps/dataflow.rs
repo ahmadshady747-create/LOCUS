@@ -110,7 +110,13 @@ impl DataflowTracker {
         let mut graph = StateDataflowGraph::default();
 
         match language {
-            Language::TypeScript | Language::JavaScript | Language::Tsx | Language::Jsx | Language::Svelte | Language::Astro | Language::Vue => {
+            Language::TypeScript
+            | Language::JavaScript
+            | Language::Tsx
+            | Language::Jsx
+            | Language::Svelte
+            | Language::Astro
+            | Language::Vue => {
                 self.analyze_react_and_web_state(source, &mut graph);
             }
             Language::Dart => {
@@ -192,7 +198,9 @@ impl DataflowTracker {
 
                         // Check if assigned from useState(...)
                         let mut after_bracket = var_idx + 1;
-                        while after_bracket < len && tokens[after_bracket].0 != SyntaxKind::CloseBracket {
+                        while after_bracket < len
+                            && tokens[after_bracket].0 != SyntaxKind::CloseBracket
+                        {
                             after_bracket += 1;
                         }
                         if after_bracket < len {
@@ -211,7 +219,9 @@ impl DataflowTracker {
                                         "useState" => Some(StateSourceKind::ReactUseState),
                                         "useReducer" => Some(StateSourceKind::ReactUseReducer),
                                         "useRef" => Some(StateSourceKind::ReactUseRef),
-                                        "signal" | "useSignal" => Some(StateSourceKind::PreactSignal),
+                                        "signal" | "useSignal" => {
+                                            Some(StateSourceKind::PreactSignal)
+                                        }
                                         _ => None,
                                     };
 
@@ -245,8 +255,13 @@ impl DataflowTracker {
                             if open_p < len && tokens[open_p].0 == SyntaxKind::OpenParen {
                                 let mut arg_scan = open_p + 1;
                                 let mut is_functional = false;
-                                while arg_scan < len && tokens[arg_scan].0 != SyntaxKind::CloseParen && arg_scan < open_p + 15 {
-                                    if tokens[arg_scan].0 == SyntaxKind::FatArrow || tokens[arg_scan].0 == SyntaxKind::FnKw {
+                                while arg_scan < len
+                                    && tokens[arg_scan].0 != SyntaxKind::CloseParen
+                                    && arg_scan < open_p + 15
+                                {
+                                    if tokens[arg_scan].0 == SyntaxKind::FatArrow
+                                        || tokens[arg_scan].0 == SyntaxKind::FnKw
+                                    {
                                         is_functional = true;
                                         break;
                                     }
@@ -347,7 +362,12 @@ impl DataflowTracker {
         while i < len {
             let (kind, text) = tokens[i];
 
-            if kind == SyntaxKind::Ident && (text == "AtomicReference" || text == "AtomicInteger" || text == "AtomicLong" || text == "AtomicBoolean") {
+            if kind == SyntaxKind::Ident
+                && (text == "AtomicReference"
+                    || text == "AtomicInteger"
+                    || text == "AtomicLong"
+                    || text == "AtomicBoolean")
+            {
                 let mut scan = i + 1;
                 let mut depth = 0;
                 while scan < len {
@@ -368,12 +388,17 @@ impl DataflowTracker {
                             is_concurrent_safe: true,
                         });
                         break;
-                    } else if depth == 0 && (tokens[scan].0 == SyntaxKind::Semicolon || tokens[scan].0 == SyntaxKind::Eq) {
+                    } else if depth == 0
+                        && (tokens[scan].0 == SyntaxKind::Semicolon
+                            || tokens[scan].0 == SyntaxKind::Eq)
+                    {
                         break;
                     }
                     scan += 1;
                 }
-            } else if kind == SyntaxKind::Ident && (text == "ConcurrentHashMap" || text == "ConcurrentLinkedQueue") {
+            } else if kind == SyntaxKind::Ident
+                && (text == "ConcurrentHashMap" || text == "ConcurrentLinkedQueue")
+            {
                 let mut scan = i + 1;
                 let mut depth = 0;
                 while scan < len {
@@ -394,7 +419,10 @@ impl DataflowTracker {
                             is_concurrent_safe: true,
                         });
                         break;
-                    } else if depth == 0 && (tokens[scan].0 == SyntaxKind::Semicolon || tokens[scan].0 == SyntaxKind::Eq) {
+                    } else if depth == 0
+                        && (tokens[scan].0 == SyntaxKind::Semicolon
+                            || tokens[scan].0 == SyntaxKind::Eq)
+                    {
                         break;
                     }
                     scan += 1;

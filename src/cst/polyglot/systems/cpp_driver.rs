@@ -5,8 +5,8 @@
 
 #![forbid(unsafe_code)]
 
-use std::sync::LazyLock;
 use regex::Regex;
+use std::sync::LazyLock;
 
 use crate::cst::green::{GreenNode, GreenNodeBuilder, SyntaxKind, TextRange, TextSize};
 use crate::cst::lexer::tokenize;
@@ -30,9 +30,8 @@ static RE_CPP_FN: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?m)^[ \t]*(?:[a-zA-Z_][a-zA-Z0-9_:*&<>\s]+)\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*\([^)]*\)\s*(?:const)?\s*\{").unwrap()
 });
 
-static RE_CPP_CLASS_STRUCT: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?m)^[ \t]*(class|struct)\s+([a-zA-Z_][a-zA-Z0-9_]*)").unwrap()
-});
+static RE_CPP_CLASS_STRUCT: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?m)^[ \t]*(class|struct)\s+([a-zA-Z_][a-zA-Z0-9_]*)").unwrap());
 
 /// Driver for C++ source code parsing and verification.
 #[derive(Debug, Default, Clone, Copy)]
@@ -87,8 +86,13 @@ impl CppCstDriver {
                             in_decl = true;
                         }
                     }
-                } else if (kind == SyntaxKind::Ident || kind == SyntaxKind::VirtualKw || kind == SyntaxKind::InlineKw)
-                    && tokens[i + 1..len].iter().take(12).any(|(k, _)| *k == SyntaxKind::OpenParen)
+                } else if (kind == SyntaxKind::Ident
+                    || kind == SyntaxKind::VirtualKw
+                    || kind == SyntaxKind::InlineKw)
+                    && tokens[i + 1..len]
+                        .iter()
+                        .take(12)
+                        .any(|(k, _)| *k == SyntaxKind::OpenParen)
                 {
                     builder.start_node(SyntaxKind::FunctionDecl);
                     in_decl = true;
@@ -107,7 +111,10 @@ impl CppCstDriver {
                     builder.finish_node();
                     in_decl = false;
                 }
-            } else if (kind == SyntaxKind::Semicolon || kind == SyntaxKind::Newline) && brace_depth == 0 && in_decl {
+            } else if (kind == SyntaxKind::Semicolon || kind == SyntaxKind::Newline)
+                && brace_depth == 0
+                && in_decl
+            {
                 builder.finish_node();
                 in_decl = false;
             }
@@ -151,9 +158,9 @@ impl CppCstDriver {
                 current_visibility = SystemsVisibility::Protected;
             } else if kind == SyntaxKind::NamespaceKw {
                 let mut name = String::new();
-                for k in (i + 1)..len.min(i + 4) {
-                    if tokens[k].0 == SyntaxKind::Ident {
-                        name = tokens[k].1.to_string();
+                for &(tk, tt) in &tokens[(i + 1)..len.min(i + 4)] {
+                    if tk == SyntaxKind::Ident {
+                        name = tt.to_string();
                         break;
                     }
                 }
@@ -176,9 +183,9 @@ impl CppCstDriver {
                 };
 
                 let mut name = String::new();
-                for k in (i + 1)..len.min(i + 4) {
-                    if tokens[k].0 == SyntaxKind::Ident {
-                        name = tokens[k].1.to_string();
+                for &(tk, tt) in &tokens[(i + 1)..len.min(i + 4)] {
+                    if tk == SyntaxKind::Ident {
+                        name = tt.to_string();
                         break;
                     }
                 }
@@ -203,8 +210,13 @@ impl CppCstDriver {
                     TextRange::new(offset, offset + tok_len),
                 );
                 symbols.push(sym);
-            } else if (kind == SyntaxKind::Ident || kind == SyntaxKind::VirtualKw || kind == SyntaxKind::InlineKw)
-                && tokens[i + 1..len].iter().take(10).any(|(k, _)| *k == SyntaxKind::OpenParen)
+            } else if (kind == SyntaxKind::Ident
+                || kind == SyntaxKind::VirtualKw
+                || kind == SyntaxKind::InlineKw)
+                && tokens[i + 1..len]
+                    .iter()
+                    .take(10)
+                    .any(|(k, _)| *k == SyntaxKind::OpenParen)
             {
                 let mut paren_idx = i;
                 while paren_idx < len && tokens[paren_idx].0 != SyntaxKind::OpenParen {
@@ -254,7 +266,10 @@ impl CppCstDriver {
     }
 
     /// Extracts FFI exported and imported boundaries for C++.
-    pub fn extract_ffi_boundaries(&self, source: &str) -> (Vec<ExportedSymbol>, Vec<ImportedSymbol>) {
+    pub fn extract_ffi_boundaries(
+        &self,
+        source: &str,
+    ) -> (Vec<ExportedSymbol>, Vec<ImportedSymbol>) {
         let tokens = tokenize(source);
         let mut exported = Vec::new();
         let imported = Vec::new();
@@ -278,7 +293,13 @@ impl CppCstDriver {
                 }
             } else if kind == SyntaxKind::CloseBrace && in_extern_c {
                 in_extern_c = false;
-            } else if in_extern_c && (kind == SyntaxKind::Ident) && tokens[i + 1..len].iter().take(8).any(|(k, _)| *k == SyntaxKind::OpenParen) {
+            } else if in_extern_c
+                && (kind == SyntaxKind::Ident)
+                && tokens[i + 1..len]
+                    .iter()
+                    .take(8)
+                    .any(|(k, _)| *k == SyntaxKind::OpenParen)
+            {
                 let mut paren_idx = i;
                 while paren_idx < len && tokens[paren_idx].0 != SyntaxKind::OpenParen {
                     paren_idx += 1;
@@ -293,14 +314,19 @@ impl CppCstDriver {
                         }
                     }
 
-                    if !fn_name.is_empty() && fn_name != "if" && fn_name != "while" && fn_name != "for" && fn_name != "return" {
+                    if !fn_name.is_empty()
+                        && fn_name != "if"
+                        && fn_name != "while"
+                        && fn_name != "for"
+                        && fn_name != "return"
+                    {
                         let mut ret_tokens = Vec::new();
-                        for k in i..paren_idx {
-                            if tokens[k].0 == SyntaxKind::Ident && tokens[k].1 == fn_name {
+                        for &(tk, tt) in &tokens[i..paren_idx] {
+                            if tk == SyntaxKind::Ident && tt == fn_name {
                                 break;
                             }
-                            if !tokens[k].0.is_trivia() {
-                                ret_tokens.push(tokens[k].1);
+                            if !tk.is_trivia() {
+                                ret_tokens.push(tt);
                             }
                         }
                         let return_type = FfiType::from_c(&ret_tokens.join(" "));

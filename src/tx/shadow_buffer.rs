@@ -26,11 +26,26 @@ impl ShadowBuffer {
     }
 
     /// Stage a file edit in memory, capturing original disk content if available.
-    pub fn stage(&mut self, path: &str, staged_content: &str, language: Language) {
-        let original_content = if std::path::Path::new(path).exists() {
-            std::fs::read_to_string(path).ok()
-        } else {
-            None
+    ///
+    /// Rejects paths outside the workspace root and returns an error if an existing
+    /// file cannot be read (so rollback never deletes an unreadable existing file).
+    pub fn stage(
+        &mut self,
+        path: &str,
+        staged_content: &str,
+        language: Language,
+    ) -> Result<(), String> {
+        let resolved = crate::path_guard::resolve_write_target(path)?;
+
+        let original_content = match std::fs::read_to_string(&resolved) {
+            Ok(content) => Some(content),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+            Err(e) => {
+                return Err(format!(
+                    "Failed to read existing file '{}' before staging: {}",
+                    path, e
+                ));
+            }
         };
 
         let file = TxStagedFile {
@@ -44,6 +59,7 @@ impl ShadowBuffer {
             self.journal.push(path.to_string());
         }
         self.staged.insert(path.to_string(), file);
+        Ok(())
     }
 
     /// Get reference to a staged file.

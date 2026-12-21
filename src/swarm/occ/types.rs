@@ -246,7 +246,11 @@ impl OccValidationResult {
         }
     }
 
-    pub fn conflict(conflict_span: SubtreeSpan, current_version: VersionTag, latency_ms: f64) -> Self {
+    pub fn conflict(
+        conflict_span: SubtreeSpan,
+        current_version: VersionTag,
+        latency_ms: f64,
+    ) -> Self {
         Self {
             is_valid: false,
             conflict_span: Some(conflict_span),

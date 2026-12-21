@@ -34,9 +34,9 @@ impl UiCompilationPipeline {
                 let compiler = TsxUiCompiler::new();
                 compiler.compile(mockup, config)
             }
-            TargetFramework::Vue | TargetFramework::Svelte => {
-                Err(UiCompilerError::UnsupportedFramework(config.target_framework))
-            }
+            TargetFramework::Vue | TargetFramework::Svelte => Err(
+                UiCompilerError::UnsupportedFramework(config.target_framework),
+            ),
         }
     }
 }

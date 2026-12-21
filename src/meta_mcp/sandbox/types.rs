@@ -164,10 +164,7 @@ pub enum SandboxError {
     },
 
     #[error("Execution timeout: Tool '{tool_name}' exceeded maximum timeout of {timeout_ms}ms")]
-    ExecutionTimeout {
-        tool_name: String,
-        timeout_ms: u64,
-    },
+    ExecutionTimeout { tool_name: String, timeout_ms: u64 },
 
     #[error("Invalid JSON Schema for parameters: {0}")]
     InvalidParametersSchema(String),
@@ -178,7 +175,9 @@ pub enum SandboxError {
     #[error("Dynamic tool not found with ID: {0}")]
     ToolNotFound(DynamicToolId),
 
-    #[error("Unverified tool execution blocked: '{0}' has not passed AST pre-registration safety gate")]
+    #[error(
+        "Unverified tool execution blocked: '{0}' has not passed AST pre-registration safety gate"
+    )]
     UnverifiedTool(String),
 
     #[error("Internal sandbox error: {0}")]

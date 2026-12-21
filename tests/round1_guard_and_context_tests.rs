@@ -145,7 +145,11 @@ pub fn count_up_to(n: usize) -> Vec<usize> {
 }
 "#;
     let rep = AstGuard::verify(code);
-    assert!(rep.passed, "Guarded sieve must pass AstGuard, got: {:?}", rep.violations);
+    assert!(
+        rep.passed,
+        "Guarded sieve must pass AstGuard, got: {:?}",
+        rep.violations
+    );
 }
 
 #[test]
@@ -343,8 +347,12 @@ fn test_context_budget_fallback_exact_verbatim_slice_and_ranking() {
     assert!(!slice.full_file_included);
     assert!(slice.exact_text_verified);
     assert!(slice.sliced_code.contains("import math"));
-    assert!(slice.sliced_code.contains("from collections import defaultdict"));
-    assert!(slice.sliced_code.contains("def solve_bug(xs: list) -> int:"));
+    assert!(slice
+        .sliced_code
+        .contains("from collections import defaultdict"));
+    assert!(slice
+        .sliced_code
+        .contains("def solve_bug(xs: list) -> int:"));
     assert!(slice.sliced_code.contains("return xs[0]"));
     assert!(!slice.relevance_ranked_symbols.is_empty());
     assert_eq!(slice.relevance_ranked_symbols[0].name, "solve_bug");
@@ -373,7 +381,10 @@ fn test_mcp_prepare_context_returns_full_file_and_exact_verification() {
     assert_eq!(payload["context_mode"], "full_file_plus_locus");
     assert_eq!(payload["full_file_included"], true);
     assert_eq!(payload["exact_text_verified"], true);
-    assert!(payload["full_file"].as_str().unwrap().contains("pub mod slice;"));
+    assert!(payload["full_file"]
+        .as_str()
+        .unwrap()
+        .contains("pub mod slice;"));
     assert_eq!(payload["token_budget"], 12000);
 }
 

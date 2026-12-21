@@ -17,7 +17,7 @@
 
 ## Overview
 
-`locus-engine` (v2.7.6) is a pure-Rust (`#![forbid(unsafe_code)]`) static safety firewall, context preparation engine, and 33-tool MCP server built for AI coding agents and multi-agent workflows. It compiles with 6 direct crates (`parking_lot`, `serde`, `serde_json`, `chrono`, `regex`, `thiserror`) and runs locally via CLI, Rust library, or stdio MCP JSON-RPC 2.0.
+`locus-engine` (v2.7.6) is a pure-Rust (`#![forbid(unsafe_code)]`) static safety firewall, context preparation engine, and 33-tool MCP server built for AI coding agents and multi-agent workflows. It compiles with 5 direct crates (`parking_lot`, `serde`, `serde_json`, `regex`, `thiserror`) and runs locally via CLI, Rust library, or stdio MCP JSON-RPC 2.0.
 
 Key capabilities:
 1. **33-Rule Deterministic Safety Firewall (`AstGuard` & `RuleRunner`)**: Scans Rust, Python, TypeScript, and JavaScript for delimiter balance, `unsafe` Rust blocks/items (`UNSAFE_BLOCK`), panic-inducing `.unwrap()`/`.expect()`, unguarded indexing (`ARRAY_OOB`), division by zero, async mutexes across `.await`, ReDoS, null dereferences, JSX/React invariants, and enterprise security rules (SQL injection, XSS, SSRF, path traversal, prototype pollution, dynamic `eval`, hardcoded secrets).
@@ -109,6 +109,8 @@ flowchart TD
 ```
 
 ## Complete MCP Tool Suite (33 Native Tools)
+
+When `LOCUS_WORKSPACE_ROOT` is unset or empty, MCP tools confine file-path arguments to the server's canonicalized current working directory; set `LOCUS_WORKSPACE_ROOT` to explicitly configure the allowed workspace root directory for MCP file reads, patches, and transactions.
 
 | Tool Name | Description | Subsystem |
 | :--- | :--- | :--- |

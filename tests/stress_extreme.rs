@@ -1,4 +1,4 @@
-﻿//! Extreme Multi-Threaded Stress, Soak & Saturated Concurrency Suite for locus-engine v2.0.
+//! Extreme Multi-Threaded Stress, Soak & Saturated Concurrency Suite for locus-engine v2.0.
 //!
 //! Pushes the core subsystems to absolute hardware saturation:
 //! 1. Multi-threaded parallel AST safety verification (32 passes across 16 threads, 24,000 passes).
@@ -68,8 +68,12 @@ fn stress_test_parallel_ast_guard_saturation() {
 
 #[test]
 fn stress_test_simd_one_million_dot_products() {
-    let a: Vec<i8> = (0..DEFAULT_DIM).map(|i| (i as i8).wrapping_mul(17)).collect();
-    let b: Vec<i8> = (0..DEFAULT_DIM).map(|i| (i as i8).wrapping_mul(31)).collect();
+    let a: Vec<i8> = (0..DEFAULT_DIM)
+        .map(|i| (i as i8).wrapping_mul(17))
+        .collect();
+    let b: Vec<i8> = (0..DEFAULT_DIM)
+        .map(|i| (i as i8).wrapping_mul(31))
+        .collect();
 
     let iterations = 1_000_000;
     let start = Instant::now();
@@ -132,7 +136,8 @@ fn stress_test_swarm_concurrent_lease_and_occ_contention() {
 
 #[test]
 fn stress_test_dynamic_proof_verifier_heavy_soak() {
-    let source = "pub async fn verify_token(tok: &str) -> bool { let _ = DOMPurify.sanitize(tok); true }";
+    let source =
+        "pub async fn verify_token(tok: &str) -> bool { let _ = DOMPurify.sanitize(tok); true }";
     let iterations = 2000;
 
     let mut claims = Vec::with_capacity(iterations);
@@ -217,7 +222,8 @@ fn stress_test_acid_workspace_transaction_shadow_buffer() {
     for i in 0..files_count {
         let path = format!("src/module_{}.rs", i);
         let content = format!("pub fn compute_{}(x: i32) -> i32 {{ x + {} }}", i, i);
-        tx.stage_file(&path, &content, Language::Rust).expect("Staging must succeed");
+        tx.stage_file(&path, &content, Language::Rust)
+            .expect("Staging must succeed");
     }
 
     let (passed, violations) = tx.dry_run_verify();

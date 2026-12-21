@@ -157,7 +157,9 @@ fn main() {
                 match args[idx].as_str() {
                     "--policy" => {
                         if idx + 1 >= args.len() {
-                            eprintln!("Error: '--policy' requires a value (<strict|balanced|advisory>).");
+                            eprintln!(
+                                "Error: '--policy' requires a value (<strict|balanced|advisory>)."
+                            );
                             eprintln!("Usage: locus check <file_path> [--policy <strict|balanced|advisory>] [--baseline <base_file>] [--all]");
                             process::exit(1);
                         }
@@ -190,7 +192,10 @@ fn main() {
                         if file_path_opt.is_none() {
                             file_path_opt = Some(positional);
                         } else {
-                            eprintln!("Error: Unexpected extra argument '{}' for 'check' command.", positional);
+                            eprintln!(
+                                "Error: Unexpected extra argument '{}' for 'check' command.",
+                                positional
+                            );
                             eprintln!("Usage: locus check <file_path> [--policy <strict|balanced|advisory>] [--baseline <base_file>] [--all]");
                             process::exit(1);
                         }

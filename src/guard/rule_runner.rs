@@ -87,10 +87,11 @@ impl RuleSeverity {
 }
 
 /// Preset severity profiles for the safety gate.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum GateProfile {
     /// Default profile: every rule blocks. Preserves full Rust safe-resolved guarantees.
+    #[default]
     Strict,
     /// High-confidence structural, Rust memory/panic safety, and critical security rules block;
     /// context-sensitive heuristic rules (such as `ARRAY_OOB` or polyglot style heuristics) warn.
@@ -114,12 +115,6 @@ impl GateProfile {
             GateProfile::Balanced => "balanced",
             GateProfile::Advisory => "advisory",
         }
-    }
-}
-
-impl Default for GateProfile {
-    fn default() -> Self {
-        GateProfile::Strict
     }
 }
 
@@ -671,7 +666,7 @@ impl RuleRunner {
         for f in new_report
             .blocking_violations
             .into_iter()
-            .chain(new_report.warnings.into_iter())
+            .chain(new_report.warnings)
         {
             if let Some(cnt) = base_counts.get_mut(&f.fingerprint) {
                 if *cnt > 0 {
@@ -710,22 +705,33 @@ mod tests {
     #[test]
     fn test_strict_vs_balanced_policy_on_oob_and_unsafe() {
         let oob_code = "fn get(xs: &[i32]) -> i32 { xs[0] }";
-        let strict = RuleRunner::verify_with_policy(oob_code, RuleMask::ALL_RULES, &GatePolicy::strict());
+        let strict =
+            RuleRunner::verify_with_policy(oob_code, RuleMask::ALL_RULES, &GatePolicy::strict());
         assert!(!strict.passed);
         assert_eq!(strict.blocking_violations.len(), 1);
         assert!(strict.warnings.is_empty());
 
-        let balanced = RuleRunner::verify_with_policy(oob_code, RuleMask::ALL_RULES, &GatePolicy::balanced());
-        assert!(balanced.passed, "ARRAY_OOB should warn (not block) in Balanced profile");
+        let balanced =
+            RuleRunner::verify_with_policy(oob_code, RuleMask::ALL_RULES, &GatePolicy::balanced());
+        assert!(
+            balanced.passed,
+            "ARRAY_OOB should warn (not block) in Balanced profile"
+        );
         assert!(balanced.blocking_violations.is_empty());
         assert_eq!(balanced.warnings.len(), 1);
         assert_eq!(balanced.warnings[0].kind, ViolationKind::ArrayOutOfBounds);
 
         // Rust unsafe block must STILL block in Balanced profile.
         let unsafe_code = "pub fn f(p: *const i32) -> i32 { unsafe { *p } }";
-        let balanced_unsafe =
-            RuleRunner::verify_with_policy(unsafe_code, RuleMask::ALL_RULES, &GatePolicy::balanced());
-        assert!(!balanced_unsafe.passed, "UNSAFE_BLOCK must block in Balanced profile");
+        let balanced_unsafe = RuleRunner::verify_with_policy(
+            unsafe_code,
+            RuleMask::ALL_RULES,
+            &GatePolicy::balanced(),
+        );
+        assert!(
+            !balanced_unsafe.passed,
+            "UNSAFE_BLOCK must block in Balanced profile"
+        );
         assert!(balanced_unsafe
             .blocking_violations
             .iter()
@@ -743,7 +749,10 @@ mod tests {
             RuleMask::ALL_RULES,
             &GatePolicy::strict(),
         );
-        assert!(diff_clean.passed, "Shifted pre-existing violation must not fail diff gate");
+        assert!(
+            diff_clean.passed,
+            "Shifted pre-existing violation must not fail diff gate"
+        );
         assert!(diff_clean.new_blocking_violations.is_empty());
         assert_eq!(diff_clean.preexisting_violations.len(), 1);
 
@@ -757,7 +766,10 @@ mod tests {
         );
         assert!(!diff_new.passed);
         assert_eq!(diff_new.new_blocking_violations.len(), 1);
-        assert_eq!(diff_new.new_blocking_violations[0].kind, ViolationKind::UnsafeBlock);
+        assert_eq!(
+            diff_new.new_blocking_violations[0].kind,
+            ViolationKind::UnsafeBlock
+        );
         assert_eq!(diff_new.preexisting_violations.len(), 1);
     }
 }

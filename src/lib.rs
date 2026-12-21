@@ -16,6 +16,7 @@ pub mod lease;
 pub mod mcp;
 pub mod meta_mcp;
 pub mod parser;
+pub mod path_guard;
 pub mod proof_verifier;
 pub mod release;
 pub mod remediate;
@@ -37,11 +38,12 @@ pub use cache::{AstContextCache, CachedEntry};
 pub use contract::{ContractSynthesizer, ContractVerificationReport, IntentContract};
 pub use cst::{
     parse_to_cst, parse_to_green, to_lossless_text, CCppCstDriver, CfgEdge, CfgEdgeKind, CfgNode,
-    CfgNodeKind, ControlFlowGraph, CstParseError, DartCstDriver, GenericPolyglotDriver, GoCstDriver,
-    GreenElement, GreenNode, GreenNodeBuilder, GreenToken, GreenTreeRoot, InvariantBitset,
-    JavaCstDriver, LanguageId, PhpCstDriver, PythonCstDriver, RustCstDriver, SyntaxElement,
-    SyntaxKind, SyntaxNode, SyntaxToken, TextRange, TextSize, TreeStats, TypeScriptCstDriver,
-    UniversalCstDriver, UniversalCstDriverExt, UniversalDriverRegistry, GLOBAL_REGISTRY,
+    CfgNodeKind, ControlFlowGraph, CstParseError, DartCstDriver, GenericPolyglotDriver,
+    GoCstDriver, GreenElement, GreenNode, GreenNodeBuilder, GreenToken, GreenTreeRoot,
+    InvariantBitset, JavaCstDriver, LanguageId, PhpCstDriver, PythonCstDriver, RustCstDriver,
+    SyntaxElement, SyntaxKind, SyntaxNode, SyntaxToken, TextRange, TextSize, TreeStats,
+    TypeScriptCstDriver, UniversalCstDriver, UniversalCstDriverExt, UniversalDriverRegistry,
+    GLOBAL_REGISTRY,
 };
 pub use daemon::{
     FrameType, IpcClient, IpcClientError, IpcCommand, IpcDaemonServer, IpcFrameCodec,
@@ -54,8 +56,8 @@ pub use formal::{
 };
 pub use graph::SymbolGraph;
 pub use guard::{
-    AstGuard, DiffGateReport, GateFinding, GatePolicy, GateProfile, GateReport,
-    InvariantsExtended, RuleMask, RuleRunner, RuleSeverity,
+    AstGuard, DiffGateReport, GateFinding, GatePolicy, GateProfile, GateReport, InvariantsExtended,
+    RuleMask, RuleRunner, RuleSeverity,
 };
 pub use hud::{TelemetryCollector, TelemetrySnapshot, TerminalHudRenderer};
 pub use intent::{
@@ -109,7 +111,10 @@ pub use semantic::{
     SemanticReport, SemanticRule, SemanticSarifBridge, SemanticViolation, ViolationLocation,
     ViolationSeverity,
 };
-pub use slice::{ContextMode, ContextSlicer, IntentSlice, PreparedContext, RankedSymbol, DEFAULT_CONTEXT_TOKEN_BUDGET};
+pub use slice::{
+    ContextMode, ContextSlicer, IntentSlice, PreparedContext, RankedSymbol,
+    DEFAULT_CONTEXT_TOKEN_BUDGET,
+};
 pub use swarm::{
     AgentId, AgentRole, AgentShadowBuffer, BufferId, ChannelError, ChannelStats, ConsensusStatus,
     DagError, ExecutionDag, MessageId, OccError, OccLockState, OccValidationEngine,
@@ -122,12 +127,12 @@ pub use taint::{DataFlowTracker, NullPropagationTracker};
 pub use tx::{ShadowBuffer, WorkspaceTransaction};
 pub use types::*;
 pub use ui_guard::{
-    BoxConstraintBounds, CompiledUiArtifact, ComponentExportStyle, DesignTokens, FlutterLayoutSolver,
-    FlutterUiCompiler, LayoutDirection, LayoutFlex, LayoutViolation, LayoutViolationKind,
-    MockupApprovalState, MockupError, MockupId, MockupRenderExporter, TargetFramework, ThemeMode,
-    TsxLayoutSolver, TsxUiCompiler, UiCompilationPipeline, UiCompilerConfig, UiCompilerError,
-    UiInvariantChecker, UiInvariantReport, VisualElement, VisualLayoutSynthesizer, VisualMockupCard,
-    VisualRole,
+    BoxConstraintBounds, CompiledUiArtifact, ComponentExportStyle, DesignTokens,
+    FlutterLayoutSolver, FlutterUiCompiler, LayoutDirection, LayoutFlex, LayoutViolation,
+    LayoutViolationKind, MockupApprovalState, MockupError, MockupId, MockupRenderExporter,
+    TargetFramework, ThemeMode, TsxLayoutSolver, TsxUiCompiler, UiCompilationPipeline,
+    UiCompilerConfig, UiCompilerError, UiInvariantChecker, UiInvariantReport, VisualElement,
+    VisualLayoutSynthesizer, VisualMockupCard, VisualRole,
 };
 pub use wal::{
     crc32c, BinaryFrameCodec, BinaryWalWriter, CheckpointId, CheckpointIssuer, CheckpointSnapshot,

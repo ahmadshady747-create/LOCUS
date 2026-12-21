@@ -75,7 +75,12 @@ impl SwarmConsensusAggregator {
     }
 
     /// Records progress percentage (0.0 to 1.0) for an active task.
-    pub fn register_progress(&self, agent_id: u32, task_id: u64, progress: f32) -> Result<(), ChannelError> {
+    pub fn register_progress(
+        &self,
+        agent_id: u32,
+        task_id: u64,
+        progress: f32,
+    ) -> Result<(), ChannelError> {
         let mut inner = self.inner.write();
         if let Some(&assigned) = inner.active_assignments.get(&task_id) {
             if assigned != agent_id {
@@ -83,12 +88,19 @@ impl SwarmConsensusAggregator {
             }
         }
 
-        inner.task_progress.insert(task_id, progress.clamp(0.0, 1.0));
+        inner
+            .task_progress
+            .insert(task_id, progress.clamp(0.0, 1.0));
         Ok(())
     }
 
     /// Records task completion by an agent with the task's output hash.
-    pub fn complete_task(&self, agent_id: u32, task_id: u64, output_hash: u64) -> Result<(), ChannelError> {
+    pub fn complete_task(
+        &self,
+        agent_id: u32,
+        task_id: u64,
+        output_hash: u64,
+    ) -> Result<(), ChannelError> {
         let mut inner = self.inner.write();
         if inner.status == ConsensusStatus::ConsensusSealed {
             return Err(ChannelError::ConsensusAlreadySealed(inner.dag.dag_id));
@@ -195,7 +207,11 @@ impl SwarmConsensusAggregator {
     /// Returns true if all tasks across all execution levels in the DAG are complete.
     pub fn is_dag_completed(&self) -> bool {
         let inner = self.inner.read();
-        inner.dag.nodes.keys().all(|task_id| inner.completed_tasks.contains_key(&task_id.0))
+        inner
+            .dag
+            .nodes
+            .keys()
+            .all(|task_id| inner.completed_tasks.contains_key(&task_id.0))
     }
 
     /// Finalizes consensus, seals the DAG, and produces a verifiable `SwarmConsensusReceipt`.

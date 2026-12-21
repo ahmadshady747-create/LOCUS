@@ -64,9 +64,17 @@ impl SwarmWorkspaceManager {
     }
 
     /// Reads a file through the agent's private virtual overlay.
-    pub fn read_virtual_file(&self, buffer_id: BufferId, file_path: &str) -> Result<String, OccError> {
-        let master = self.validator.get_master_file(file_path).unwrap_or_default();
-        self.buffer_mgr.render_overlay(buffer_id, file_path, &master)
+    pub fn read_virtual_file(
+        &self,
+        buffer_id: BufferId,
+        file_path: &str,
+    ) -> Result<String, OccError> {
+        let master = self
+            .validator
+            .get_master_file(file_path)
+            .unwrap_or_default();
+        self.buffer_mgr
+            .render_overlay(buffer_id, file_path, &master)
     }
 
     /// Validates and atomically commits an agent's shadow buffer.
@@ -134,11 +142,21 @@ mod tests {
         let buf_2 = manager.open_buffer(2).expect("Buffer 2 opened");
 
         manager
-            .stage_change(buf_1, span.clone(), "pub fn verify_token() -> bool { false }", base_v)
+            .stage_change(
+                buf_1,
+                span.clone(),
+                "pub fn verify_token() -> bool { false }",
+                base_v,
+            )
             .expect("Agent 1 stages");
 
         manager
-            .stage_change(buf_2, span.clone(), "pub fn verify_token() -> bool { check() }", base_v)
+            .stage_change(
+                buf_2,
+                span.clone(),
+                "pub fn verify_token() -> bool { check() }",
+                base_v,
+            )
             .expect("Agent 2 stages");
 
         // Agent 1 commits first -> Success, bumps to V_1
@@ -147,14 +165,24 @@ mod tests {
         assert_eq!(res_1.current_version, VersionTag::new(1));
 
         // Agent 2 tries to commit with stale base V_0 -> Conflict & Abort
-        let res_2 = manager.commit_buffer(buf_2).expect("Agent 2 validation call");
-        assert!(!res_2.is_valid, "Agent 2 must be rejected due to overlapping span commit");
+        let res_2 = manager
+            .commit_buffer(buf_2)
+            .expect("Agent 2 validation call");
+        assert!(
+            !res_2.is_valid,
+            "Agent 2 must be rejected due to overlapping span commit"
+        );
         assert_eq!(res_2.conflict_span, Some(span.clone()));
 
         // Agent 2 retries against new version V_1 -> Success, bumps to V_2
         let retry_buf = manager.open_buffer(2).expect("Retry buffer");
         manager
-            .stage_change(retry_buf, span, "pub fn verify_token() -> bool { check() }", res_1.current_version)
+            .stage_change(
+                retry_buf,
+                span,
+                "pub fn verify_token() -> bool { check() }",
+                res_1.current_version,
+            )
             .expect("Retry stage");
 
         let res_retry = manager.commit_buffer(retry_buf).expect("Retry commit");
@@ -174,16 +202,25 @@ mod tests {
         let span = SubtreeSpan::new(file, 0, (0, initial.len()));
 
         manager
-            .stage_change(buf_1, span, "const SECRET: &str = \"mutated_draft\";", base_v)
+            .stage_change(
+                buf_1,
+                span,
+                "const SECRET: &str = \"mutated_draft\";",
+                base_v,
+            )
             .expect("Staged");
 
         // Agent 1 sees its private mutated overlay
-        let agent1_view = manager.read_virtual_file(buf_1, file).expect("Agent 1 view");
+        let agent1_view = manager
+            .read_virtual_file(buf_1, file)
+            .expect("Agent 1 view");
         assert_eq!(agent1_view, "const SECRET: &str = \"mutated_draft\";");
 
         // Master workspace and another agent see the original uncommitted source
         let buf_2 = manager.open_buffer(2).expect("Buffer 2");
-        let agent2_view = manager.read_virtual_file(buf_2, file).expect("Agent 2 view");
+        let agent2_view = manager
+            .read_virtual_file(buf_2, file)
+            .expect("Agent 2 view");
         assert_eq!(agent2_view, "const SECRET: &str = \"original\";");
     }
 
@@ -201,7 +238,12 @@ mod tests {
             let buf = manager.open_buffer(i as u32).expect("Buffer");
             let span = SubtreeSpan::new(file, (i as u64) + 1, (0, 27));
             manager
-                .stage_change(buf, span, format!("pub fn fast_{}() -> i32 {{ {} }}", i, i), base_v)
+                .stage_change(
+                    buf,
+                    span,
+                    format!("pub fn fast_{}() -> i32 {{ {} }}", i, i),
+                    base_v,
+                )
                 .expect("Stage");
 
             let start = Instant::now();
@@ -212,7 +254,10 @@ mod tests {
         }
 
         let avg_us = total_latency_us / (iterations as f64);
-        println!("⚡ Average OCC validation & atomic commit latency: {:.3} µs", avg_us);
+        println!(
+            "⚡ Average OCC validation & atomic commit latency: {:.3} µs",
+            avg_us
+        );
 
         let limit = if cfg!(debug_assertions) { 1000.0 } else { 50.0 };
         assert!(

@@ -68,15 +68,16 @@ impl LeaseRegistry {
 
         // 2. Hierarchical Sub-Tree Conflict Check (Wildcard vs Single FQN)
         for (active_fqn, active_lease) in by_fqn.iter() {
-            if !active_lease.is_expired(now) && active_lease.holder_agent_id != agent_id {
-                if LeaseBroker::check_hierarchical_conflict(fqn, active_fqn) {
-                    return LeaseStatus::HierarchicalConflict {
-                        requested_fqn: fqn.to_string(),
-                        blocking_lease_fqn: active_fqn.clone(),
-                        current_holder: active_lease.holder_agent_id.clone(),
-                        remaining_ttl_ms: active_lease.remaining_ttl_ms(now),
-                    };
-                }
+            if !active_lease.is_expired(now)
+                && active_lease.holder_agent_id != agent_id
+                && LeaseBroker::check_hierarchical_conflict(fqn, active_fqn)
+            {
+                return LeaseStatus::HierarchicalConflict {
+                    requested_fqn: fqn.to_string(),
+                    blocking_lease_fqn: active_fqn.clone(),
+                    current_holder: active_lease.holder_agent_id.clone(),
+                    remaining_ttl_ms: active_lease.remaining_ttl_ms(now),
+                };
             }
         }
 

@@ -7,13 +7,11 @@ pub mod simd;
 pub mod store;
 
 pub use hybrid::{
-    FusedSearchResult, HybridQuery, HybridSearchCoordinator, HybridSearchStats,
-    LexicalCandidate, LexicalKeywordMatcher, ReciprocalRankFusionEngine, RrfConfig,
-    SearchFilter, SymbolDocument, SymbolKindFilter,
+    FusedSearchResult, HybridQuery, HybridSearchCoordinator, HybridSearchStats, LexicalCandidate,
+    LexicalKeywordMatcher, ReciprocalRankFusionEngine, RrfConfig, SearchFilter, SymbolDocument,
+    SymbolKindFilter,
 };
-pub use simd::{
-    DistanceMetric, ScoredVector, SimdBatchScanner, SimdEngineStats, SimdMathKernel,
-};
+pub use simd::{DistanceMetric, ScoredVector, SimdBatchScanner, SimdEngineStats, SimdMathKernel};
 pub use store::{
     ChunkId, MmapStoreConfig, MmapVectorReader, MmapVectorWriter, VectorDimension, VectorHeader,
     VectorId, VectorRecord, VectorStoreError,

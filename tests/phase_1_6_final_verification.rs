@@ -12,9 +12,7 @@ use locus_engine::cst::{parse_to_cst, to_lossless_text, SyntaxKind};
 use locus_engine::guard::{RuleMask, RuleRunner};
 use locus_engine::lease::LeaseRegistry;
 use locus_engine::mcp::handle_json_rpc_message;
-use locus_engine::search::{
-    HnswIndex, HnswQueryScratch, HybridMatcher, DEFAULT_DIM,
-};
+use locus_engine::search::{HnswIndex, HnswQueryScratch, HybridMatcher, DEFAULT_DIM};
 use locus_engine::taint::DataFlowTracker;
 use locus_engine::types::{Language, LeaseStatus, RiskScore, TxStagedFile};
 use serde_json::{json, Value};
@@ -122,14 +120,21 @@ fn test_final_inter_procedural_ssa_taint_and_certificates() {
     }
     "#;
 
-    let sanitized_reports = DataFlowTracker::analyze_source("src/profile.ts", "renderUserBio", sanitized_source);
+    let sanitized_reports =
+        DataFlowTracker::analyze_source("src/profile.ts", "renderUserBio", sanitized_source);
     assert_eq!(sanitized_reports.len(), 1);
     let s_rep = &sanitized_reports[0];
     assert_eq!(s_rep.source.variable, "raw_input");
-    assert!(s_rep.is_sanitized, "Sanitizer proof chain must certify data flow");
+    assert!(
+        s_rep.is_sanitized,
+        "Sanitizer proof chain must certify data flow"
+    );
     assert_eq!(s_rep.violation_risk, RiskScore::Low);
 
-    let cert = s_rep.certificate.as_ref().expect("Cryptographic certificate");
+    let cert = s_rep
+        .certificate
+        .as_ref()
+        .expect("Cryptographic certificate");
     assert_eq!(cert.sanitizer_name, "DOMPurify.sanitize");
     assert_eq!(cert.sha256_fingerprint.len(), 64);
 }
@@ -172,10 +177,15 @@ fn test_final_hierarchical_wildcard_leases_and_occ_deadlock_resolution() {
 
     // 2. Child Symbol Blocked by Wildcard
     let conflict_res = registry.acquire("src/core/engine.rs::init", "agent_2", 10_000);
-    assert!(matches!(conflict_res, LeaseStatus::HierarchicalConflict { .. }));
+    assert!(matches!(
+        conflict_res,
+        LeaseStatus::HierarchicalConflict { .. }
+    ));
 
     // 3. Monotonic OCC Advancement
-    let occ_ver = registry.commit_occ("src/config.rs::SETTINGS", 1).expect("OCC commit");
+    let occ_ver = registry
+        .commit_occ("src/config.rs::SETTINGS", 1)
+        .expect("OCC commit");
     assert_eq!(occ_ver, 2);
 
     // 4. Stale OCC Rejection
@@ -187,7 +197,10 @@ fn test_final_hierarchical_wildcard_leases_and_occ_deadlock_resolution() {
     let _ = registry.acquire("res_b", "agent_b", 10_000);
     let _ = registry.register_wait("agent_a", "res_b");
     let deadlock = registry.register_wait("agent_b", "res_a");
-    assert!(deadlock.is_err(), "Circular wait must be detected and broken");
+    assert!(
+        deadlock.is_err(),
+        "Circular wait must be detected and broken"
+    );
 }
 
 #[test]
@@ -197,7 +210,10 @@ fn test_final_mcp_28_tools_matrix_json_rpc_end_to_end() {
     let list_resp = handle_json_rpc_message(list_req).expect("List response");
     let parsed_list: Value = serde_json::from_str(&list_resp).unwrap();
     let tools = parsed_list["result"]["tools"].as_array().unwrap();
-    assert!(tools.len() >= 28, "MCP server must expose at least 28 sovereign tools");
+    assert!(
+        tools.len() >= 28,
+        "MCP server must expose at least 28 sovereign tools"
+    );
 
     // 2. Dispatch query_cst
     let cst_req = json!({

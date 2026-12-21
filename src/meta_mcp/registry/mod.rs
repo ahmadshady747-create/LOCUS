@@ -59,16 +59,24 @@ mod tests {
     #[test]
     fn test_dynamic_tool_registration_and_dispatch() {
         let registry = LiveDynamicToolRegistry::new();
-        let (spec, cert) = create_sample_tool("formatter", "pub fn run() -> String { \"formatted\".to_string() }");
+        let (spec, cert) = create_sample_tool(
+            "formatter",
+            "pub fn run() -> String { \"formatted\".to_string() }",
+        );
 
         let tool_id = registry
             .register_tool(spec, cert, ToolPersistencePolicy::Permanent)
             .expect("Registration succeeds");
 
         let args = json!({ "input": "test_string" });
-        let result = registry.dispatch_call(tool_id, &args).expect("Dispatch succeeds");
+        let result = registry
+            .dispatch_call(tool_id, &args)
+            .expect("Dispatch succeeds");
 
-        assert_eq!(result.get("status").and_then(|s| s.as_str()), Some("success"));
+        assert_eq!(
+            result.get("status").and_then(|s| s.as_str()),
+            Some("success")
+        );
 
         let registered = registry.get_tool(tool_id).expect("Tool must exist");
         assert_eq!(registered.stats.invocations_count, 1);
@@ -90,8 +98,13 @@ mod tests {
             .expect("V1 registration succeeds");
 
         let args = json!({ "input": "calc" });
-        let res_v1 = registry.dispatch_call(id_v1, &args).expect("V1 dispatch succeeds");
-        assert_eq!(res_v1.get("status").and_then(|s| s.as_str()), Some("success"));
+        let res_v1 = registry
+            .dispatch_call(id_v1, &args)
+            .expect("V1 dispatch succeeds");
+        assert_eq!(
+            res_v1.get("status").and_then(|s| s.as_str()),
+            Some("success")
+        );
 
         // Version 2: Hot-Reload replacement with same name
         let (spec_v2, cert_v2) = create_sample_tool("calculator", "pub fn run() -> i32 { 20 }");
@@ -100,10 +113,17 @@ mod tests {
             .expect("V2 hot-reload succeeds");
 
         // Dispatches to V2
-        let res_v2 = registry.dispatch_call(id_v2, &args).expect("V2 dispatch succeeds");
-        assert_eq!(res_v2.get("status").and_then(|s| s.as_str()), Some("success"));
+        let res_v2 = registry
+            .dispatch_call(id_v2, &args)
+            .expect("V2 dispatch succeeds");
+        assert_eq!(
+            res_v2.get("status").and_then(|s| s.as_str()),
+            Some("success")
+        );
 
-        let fetched_by_name = registry.get_tool_by_name("calculator").expect("Tool must exist");
+        let fetched_by_name = registry
+            .get_tool_by_name("calculator")
+            .expect("Tool must exist");
         assert_eq!(fetched_by_name.spec.id, id_v2);
     }
 
@@ -120,7 +140,8 @@ mod tests {
         let current_time_ms = registered.registered_at_ms + 2000; // 2 seconds later (TTL is 1s)
 
         // GC pass
-        let pruned = EphemeralToolGarbageCollector::collect_expired_tools(&registry, current_time_ms);
+        let pruned =
+            EphemeralToolGarbageCollector::collect_expired_tools(&registry, current_time_ms);
         assert!(pruned.contains(&tool_id));
         assert!(registry.get_tool(tool_id).is_none());
     }
@@ -180,7 +201,10 @@ mod tests {
         let total_ms = start.elapsed().as_secs_f64() * 1000.0;
         let avg_latency_ms = total_ms / (iterations as f64);
 
-        println!("⚡ Average Dynamic Tool Dispatch Latency: {:.4}ms", avg_latency_ms);
+        println!(
+            "⚡ Average Dynamic Tool Dispatch Latency: {:.4}ms",
+            avg_latency_ms
+        );
 
         let budget = if cfg!(debug_assertions) { 0.50 } else { 0.05 };
         assert!(

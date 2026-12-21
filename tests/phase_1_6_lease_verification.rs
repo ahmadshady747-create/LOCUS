@@ -25,7 +25,9 @@ fn test_hierarchical_wildcard_lease_blocks_child_symbol() {
             assert_eq!(current_holder, "agent_alpha");
             assert!(remaining_ttl_ms > 0);
         }
-        _ => panic!("Expected HierarchicalConflict when acquiring child symbol of active wildcard lease"),
+        _ => panic!(
+            "Expected HierarchicalConflict when acquiring child symbol of active wildcard lease"
+        ),
     }
 
     // 3. Agent Beta can acquire non-overlapping module
@@ -54,7 +56,9 @@ fn test_child_symbol_lease_blocks_parent_wildcard() {
             assert_eq!(blocking_lease_fqn, "crate::billing::invoice::generate");
             assert_eq!(current_holder, "agent_alpha");
         }
-        _ => panic!("Expected HierarchicalConflict when parent wildcard covers existing leaf lease"),
+        _ => {
+            panic!("Expected HierarchicalConflict when parent wildcard covers existing leaf lease")
+        }
     }
 }
 
@@ -68,7 +72,9 @@ fn test_occ_version_advancement_and_conflict_rejection() {
     assert_eq!(registry.verify_occ_token(fqn, 1), Ok(1));
 
     // 2. Agent Alpha successfully commits with expected version 1 -> advances to version 2
-    let new_ver = registry.commit_occ(fqn, 1).expect("OCC commit should succeed for version 1");
+    let new_ver = registry
+        .commit_occ(fqn, 1)
+        .expect("OCC commit should succeed for version 1");
     assert_eq!(new_ver, 2);
     assert_eq!(registry.get_occ_version(fqn), 2);
 
@@ -88,7 +94,9 @@ fn test_occ_version_advancement_and_conflict_rejection() {
     }
 
     // 4. Agent Beta re-reads version 2 and successfully commits -> advances to version 3
-    let next_ver = registry.commit_occ(fqn, 2).expect("OCC commit should succeed for version 2");
+    let next_ver = registry
+        .commit_occ(fqn, 2)
+        .expect("OCC commit should succeed for version 2");
     assert_eq!(next_ver, 3);
 }
 
@@ -110,7 +118,10 @@ fn test_deadlock_detection_and_automatic_cycle_breaking() {
 
     // 4. Agent Beta waits for Resource A (held by Alpha) -> Forms circular wait [Alpha -> Beta -> Alpha]
     let wait_res_b = registry.register_wait("agent_beta", fqn_1);
-    assert!(wait_res_b.is_err(), "Expected deadlock cycle to be detected and broken");
+    assert!(
+        wait_res_b.is_err(),
+        "Expected deadlock cycle to be detected and broken"
+    );
 
     let resolution = wait_res_b.unwrap_err();
     assert!(resolution.cycle.contains(&"agent_alpha".to_string()));
@@ -128,9 +139,21 @@ fn test_wildcard_prefix_and_matching_helpers() {
     assert!(!LeaseBroker::is_wildcard("src/auth/login.rs"));
 
     assert_eq!(LeaseBroker::wildcard_prefix("src/auth/*"), "src/auth/");
-    assert_eq!(LeaseBroker::wildcard_prefix("crate::billing::*"), "crate::billing::");
+    assert_eq!(
+        LeaseBroker::wildcard_prefix("crate::billing::*"),
+        "crate::billing::"
+    );
 
-    assert!(LeaseBroker::matches_hierarchical("src/auth/*", "src/auth/jwt.rs::verify"));
-    assert!(LeaseBroker::matches_hierarchical("crate::billing::*", "crate::billing::invoice"));
-    assert!(!LeaseBroker::matches_hierarchical("src/auth/*", "src/billing/stripe.rs"));
+    assert!(LeaseBroker::matches_hierarchical(
+        "src/auth/*",
+        "src/auth/jwt.rs::verify"
+    ));
+    assert!(LeaseBroker::matches_hierarchical(
+        "crate::billing::*",
+        "crate::billing::invoice"
+    ));
+    assert!(!LeaseBroker::matches_hierarchical(
+        "src/auth/*",
+        "src/billing/stripe.rs"
+    ));
 }

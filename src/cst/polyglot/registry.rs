@@ -5,17 +5,19 @@
 
 #![forbid(unsafe_code)]
 
+use parking_lot::RwLock;
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock};
-use parking_lot::RwLock;
 
 use crate::cst::polyglot::drivers::{
-    DartCstDriver, GenericPolyglotDriver, JavaCstDriver,
-    PhpCstDriver, PythonCstDriver, TypeScriptCstDriver,
+    DartCstDriver, GenericPolyglotDriver, JavaCstDriver, PhpCstDriver, PythonCstDriver,
+    TypeScriptCstDriver,
 };
 use crate::cst::polyglot::systems::{CCstDriver, CppCstDriver, GoCstDriver, RustCstDriver};
 use crate::cst::polyglot::traits::UniversalCstDriver;
-use crate::cst::polyglot::types::{ControlFlowGraph, CstParseError, GreenTreeRoot, InvariantBitset, LanguageId};
+use crate::cst::polyglot::types::{
+    ControlFlowGraph, CstParseError, GreenTreeRoot, InvariantBitset, LanguageId,
+};
 use crate::types::ResolvedSymbol;
 
 /// Global singleton registry initialized with default polyglot drivers.
@@ -98,7 +100,11 @@ impl UniversalDriverRegistry {
     }
 
     /// Convenient top-level dispatcher: Parses source text losslessly using the appropriate driver.
-    pub fn parse_lossless(&self, source: &str, lang: &LanguageId) -> Result<GreenTreeRoot, CstParseError> {
+    pub fn parse_lossless(
+        &self,
+        source: &str,
+        lang: &LanguageId,
+    ) -> Result<GreenTreeRoot, CstParseError> {
         let driver = self.get_or_fallback(lang);
         driver.parse_lossless(source)
     }

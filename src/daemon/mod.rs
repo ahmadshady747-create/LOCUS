@@ -8,9 +8,14 @@ pub mod ipc_server;
 pub mod protocol;
 
 pub use ipc_server::{IpcClient, IpcClientError, IpcDaemonServer, IpcServerError};
-pub use protocol::{
-    crc32c, FrameType, IpcCommand, IpcFrameCodec, IpcProtocolError, IpcResponse,
-};
+pub use protocol::{crc32c, FrameType, IpcCommand, IpcFrameCodec, IpcProtocolError, IpcResponse};
+
+impl IpcResponse {
+    /// Convenience helper for decoding response frames.
+    pub fn decode_response_frame(bytes: &[u8]) -> Result<Self, IpcProtocolError> {
+        IpcFrameCodec::decode_response(bytes)
+    }
+}
 
 // ---------------------------------------------------------------------------
 // Unit & Integration Tests
@@ -26,12 +31,17 @@ mod tests {
     #[test]
     fn test_ipc_binary_codec_roundtrip_all_command_and_response_variants() {
         // Ping / Pong
-        let ping = IpcCommand::Ping { nonce: 0xDEADBEEFCAFEBABE };
+        let ping = IpcCommand::Ping {
+            nonce: 0xDEADBEEFCAFEBABE,
+        };
         let encoded_ping = IpcFrameCodec::encode_command(&ping);
         let decoded_ping = IpcFrameCodec::decode_command(&encoded_ping).unwrap();
         assert_eq!(ping, decoded_ping);
 
-        let pong = IpcResponse::Pong { nonce: 0x12345678, timestamp_ns: 999999 };
+        let pong = IpcResponse::Pong {
+            nonce: 0x12345678,
+            timestamp_ns: 999999,
+        };
         let encoded_pong = IpcFrameCodec::encode_response(&pong);
         let decoded_pong = IpcResponse::decode_response_frame(&encoded_pong);
         assert!(decoded_pong.is_ok());
@@ -59,7 +69,10 @@ mod tests {
 
         let err = IpcFrameCodec::decode_command(&encoded);
         assert!(err.is_err());
-        assert!(matches!(err.unwrap_err(), IpcProtocolError::ChecksumMismatch { .. }));
+        assert!(matches!(
+            err.unwrap_err(),
+            IpcProtocolError::ChecksumMismatch { .. }
+        ));
     }
 
     #[test]
@@ -68,7 +81,8 @@ mod tests {
         collector.record_ram_kb(8192);
         collector.set_active_agents(16);
 
-        let mut server = IpcDaemonServer::bind("127.0.0.1:0", collector).expect("Server binds successfully");
+        let mut server =
+            IpcDaemonServer::bind("127.0.0.1:0", collector).expect("Server binds successfully");
         let server_addr = server.local_addr();
 
         let mut client = IpcClient::connect(server_addr).expect("Client connects successfully");
@@ -80,11 +94,17 @@ mod tests {
         }
 
         // Measure roundtrip latency
-        let iterations = if cfg!(debug_assertions) { 1_000 } else { 20_000 };
+        let iterations = if cfg!(debug_assertions) {
+            1_000
+        } else {
+            20_000
+        };
         let start = Instant::now();
 
         for i in 0..iterations {
-            let resp = client.send_command(&IpcCommand::Ping { nonce: i as u64 }).unwrap();
+            let resp = client
+                .send_command(&IpcCommand::Ping { nonce: i as u64 })
+                .unwrap();
             if let IpcResponse::Pong { nonce, .. } = resp {
                 assert_eq!(nonce, i as u64);
             } else {
@@ -95,7 +115,10 @@ mod tests {
         let elapsed = start.elapsed();
         let avg_us = (elapsed.as_micros() as f64) / (iterations as f64);
 
-        println!("⚡ Average Local Socket IPC Ping-Pong Roundtrip: {:.3} µs", avg_us);
+        println!(
+            "⚡ Average Local Socket IPC Ping-Pong Roundtrip: {:.3} µs",
+            avg_us
+        );
 
         // Release budget retuned 2026-10-24 (v2.5.0): the 10us Linux release
         // budget was not reproduced on two consecutive runs on this VM
@@ -111,7 +134,9 @@ mod tests {
         );
 
         // Fetch telemetry over IPC
-        let telem_resp = client.send_command(&IpcCommand::GetTelemetrySnapshot).unwrap();
+        let telem_resp = client
+            .send_command(&IpcCommand::GetTelemetrySnapshot)
+            .unwrap();
         if let IpcResponse::TelemetryData(snap) = telem_resp {
             assert_eq!(snap.resident_ram_kb, 8192);
             assert_eq!(snap.active_agents, 16);
@@ -121,12 +146,5 @@ mod tests {
         }
 
         server.stop();
-    }
-}
-
-impl IpcResponse {
-    /// Convenience helper for decoding response frames.
-    pub fn decode_response_frame(bytes: &[u8]) -> Result<Self, IpcProtocolError> {
-        IpcFrameCodec::decode_response(bytes)
     }
 }

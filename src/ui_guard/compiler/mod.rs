@@ -13,9 +13,7 @@ pub mod types;
 pub use flutter_compiler::FlutterUiCompiler;
 pub use pipeline::UiCompilationPipeline;
 pub use tsx_compiler::TsxUiCompiler;
-pub use types::{
-    CompiledUiArtifact, ComponentExportStyle, UiCompilerConfig, UiCompilerError,
-};
+pub use types::{CompiledUiArtifact, ComponentExportStyle, UiCompilerConfig, UiCompilerError};
 
 // ---------------------------------------------------------------------------
 // Unit & Invariant Tests
@@ -113,9 +111,15 @@ mod tests {
 
         assert_eq!(artifact.file_name, "login_card.dart");
         assert!(artifact.invariants_verified);
-        assert!(artifact.formatted_source.contains("import 'package:flutter/material.dart';"));
-        assert!(artifact.formatted_source.contains("class LoginCard extends StatelessWidget"));
-        assert!(artifact.formatted_source.contains("const LoginCard({super.key});"));
+        assert!(artifact
+            .formatted_source
+            .contains("import 'package:flutter/material.dart';"));
+        assert!(artifact
+            .formatted_source
+            .contains("class LoginCard extends StatelessWidget"));
+        assert!(artifact
+            .formatted_source
+            .contains("const LoginCard({super.key});"));
         assert!(artifact.formatted_source.contains("Card("));
         assert!(artifact.formatted_source.contains("FilledButton("));
         assert!(artifact.formatted_source.contains("TextField("));
@@ -123,7 +127,10 @@ mod tests {
         // Direct Layout Solver verification
         let solver = FlutterLayoutSolver::new();
         let report = solver.verify(&artifact.formatted_source);
-        assert!(report.passed, "Flutter layout invariants must pass with 0 violations");
+        assert!(
+            report.passed,
+            "Flutter layout invariants must pass with 0 violations"
+        );
         assert_eq!(report.violations.len(), 0);
     }
 
@@ -137,11 +144,19 @@ mod tests {
 
         assert_eq!(artifact.file_name, "LoginCard.tsx");
         assert!(artifact.invariants_verified);
-        assert!(artifact.formatted_source.contains("import React from 'react';"));
-        assert!(artifact.formatted_source.contains("export interface LoginCardProps"));
-        assert!(artifact.formatted_source.contains("export function LoginCard("));
+        assert!(artifact
+            .formatted_source
+            .contains("import React from 'react';"));
+        assert!(artifact
+            .formatted_source
+            .contains("export interface LoginCardProps"));
+        assert!(artifact
+            .formatted_source
+            .contains("export function LoginCard("));
         assert!(artifact.formatted_source.contains("<article className="));
-        assert!(artifact.formatted_source.contains("<button type=\"button\""));
+        assert!(artifact
+            .formatted_source
+            .contains("<button type=\"button\""));
         assert!(artifact.formatted_source.contains("<input type=\"text\""));
         assert!(artifact.formatted_source.contains("rounded-2xl"));
         assert!(artifact.formatted_source.contains("gap-4"));
@@ -149,7 +164,10 @@ mod tests {
         // Direct Layout Solver verification
         let solver = TsxLayoutSolver::new();
         let report = solver.verify(&artifact.formatted_source);
-        assert!(report.passed, "TSX layout invariants must pass with 0 violations");
+        assert!(
+            report.passed,
+            "TSX layout invariants must pass with 0 violations"
+        );
         assert_eq!(report.violations.len(), 0);
     }
 
@@ -158,8 +176,8 @@ mod tests {
         let mockup = create_sample_login_mockup(MockupApprovalState::Approved);
         let config = UiCompilerConfig::react_tailwind();
 
-        let artifact = UiCompilationPipeline::compile(&mockup, &config)
-            .expect("Compilation must succeed");
+        let artifact =
+            UiCompilationPipeline::compile(&mockup, &config).expect("Compilation must succeed");
 
         // Verify GreenTreeRoot integrity
         assert_eq!(artifact.cst_tree.language_id().as_str(), "tsx");
@@ -200,14 +218,17 @@ mod tests {
         let start = Instant::now();
 
         for _ in 0..iterations {
-            let _artifact = UiCompilationPipeline::compile(&mockup, &config)
-                .expect("Compilation must succeed");
+            let _artifact =
+                UiCompilationPipeline::compile(&mockup, &config).expect("Compilation must succeed");
         }
 
         let total_ms = start.elapsed().as_secs_f64() * 1000.0;
         let avg_latency_ms = total_ms / (iterations as f64);
 
-        println!("⚡ Average Visual-to-CST Compilation Latency: {:.4}ms", avg_latency_ms);
+        println!(
+            "⚡ Average Visual-to-CST Compilation Latency: {:.4}ms",
+            avg_latency_ms
+        );
 
         let budget = if cfg!(debug_assertions) { 10.0 } else { 2.0 };
         assert!(

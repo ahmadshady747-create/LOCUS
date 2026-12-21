@@ -75,7 +75,10 @@ fn test_e2e_multi_pass_valid_claim_and_cryptographic_minting() {
     ));
 
     // 6. Range Intersection Disjoint Spans
-    claim.add_assertion(ProofAssertion::range_intersection_empty((10, 80), (100, 250)));
+    claim.add_assertion(ProofAssertion::range_intersection_empty(
+        (10, 80),
+        (100, 250),
+    ));
 
     // Execute full verification pipeline
     let result = ProofVerifierEngine::verify_source(source_code, Some("rust"), &claim);
@@ -88,7 +91,9 @@ fn test_e2e_multi_pass_valid_claim_and_cryptographic_minting() {
     assert!(result.verdict.is_proven());
 
     // Verify minted certificate
-    let cert = result.certificate.expect("ProofCertificate must be minted on Proven");
+    let cert = result
+        .certificate
+        .expect("ProofCertificate must be minted on Proven");
     assert!(cert.certificate_id.starts_with("cert-"));
     assert!(cert.sha256_signature.starts_with("LOCUS-PROOF-v2:"));
     assert_eq!(cert.verifier_version, PROOF_VERIFIER_VERSION);
@@ -100,7 +105,11 @@ fn test_e2e_multi_pass_valid_claim_and_cryptographic_minting() {
     let ast_hash = format!("{:016x}", tree.content_hash());
 
     assert!(
-        cert.verify_signature("authorize_vault_access", "DeterministicVaultSanitizationInvariant", &ast_hash),
+        cert.verify_signature(
+            "authorize_vault_access",
+            "DeterministicVaultSanitizationInvariant",
+            &ast_hash
+        ),
         "Minted certificate cryptographic signature must verify against matching parameters"
     );
 }
@@ -220,12 +229,17 @@ fn test_e2e_mcp_tool_json_rpc_bridge_workflow() {
     let list_req = r#"{"jsonrpc":"2.0","id":100,"method":"tools/list"}"#;
     let list_resp = handle_json_rpc_message(list_req).expect("Response expected");
     let parsed_list: Value = serde_json::from_str(&list_resp).unwrap();
-    let tools = parsed_list["result"]["tools"].as_array().expect("Tools list");
+    let tools = parsed_list["result"]["tools"]
+        .as_array()
+        .expect("Tools list");
     let verify_tool = tools
         .iter()
         .find(|t| t["name"] == "verify_proof")
         .expect("verify_proof must be registered in MCP tools");
-    assert!(verify_tool["description"].as_str().unwrap().contains("dynamic AST & semantic proof verification"));
+    assert!(verify_tool["description"]
+        .as_str()
+        .unwrap()
+        .contains("dynamic AST & semantic proof verification"));
 
     // 2. Execute `tools/call` for `verify_proof` with Proven Outcome
     let call_proven_req = r#"{
@@ -273,12 +287,17 @@ fn test_e2e_mcp_tool_json_rpc_bridge_workflow() {
     let resp_proven = handle_json_rpc_message(call_proven_req).expect("Response expected");
     let parsed_proven: Value = serde_json::from_str(&resp_proven).unwrap();
     assert_eq!(parsed_proven["id"], 101);
-    let content_text = parsed_proven["result"]["content"][0]["text"].as_str().unwrap();
+    let content_text = parsed_proven["result"]["content"][0]["text"]
+        .as_str()
+        .unwrap();
 
     let res_obj: Value = serde_json::from_str(content_text).expect("Valid JSON result payload");
     assert_eq!(res_obj["verdict"], "Proven");
     assert!(res_obj["certificate"].is_object());
-    assert!(res_obj["certificate"]["sha256_signature"].as_str().unwrap().starts_with("LOCUS-PROOF-v2:"));
+    assert!(res_obj["certificate"]["sha256_signature"]
+        .as_str()
+        .unwrap()
+        .starts_with("LOCUS-PROOF-v2:"));
     assert_eq!(res_obj["steps_evaluated"], 3);
 
     // 3. Execute `tools/call` for `verify_proof` with Refuted Outcome
@@ -310,7 +329,9 @@ fn test_e2e_mcp_tool_json_rpc_bridge_workflow() {
     let resp_refuted = handle_json_rpc_message(call_refuted_req).expect("Response expected");
     let parsed_refuted: Value = serde_json::from_str(&resp_refuted).unwrap();
     assert_eq!(parsed_refuted["id"], 102);
-    let refuted_text = parsed_refuted["result"]["content"][0]["text"].as_str().unwrap();
+    let refuted_text = parsed_refuted["result"]["content"][0]["text"]
+        .as_str()
+        .unwrap();
 
     let res_refuted_obj: Value = serde_json::from_str(refuted_text).expect("Valid JSON result");
     assert!(res_refuted_obj["verdict"]["Refuted"].is_object());
@@ -393,15 +414,8 @@ fn test_e2e_stress_and_throughput_1000_sequential_claims() {
             "FunctionDeclaration",
             Some(sym),
         ));
-        claim.add_assertion(ProofAssertion::property_equals(
-            sym,
-            "visibility",
-            "pub",
-        ));
-        claim.add_assertion(ProofAssertion::range_intersection_empty(
-            (0, 10),
-            (20, 50),
-        ));
+        claim.add_assertion(ProofAssertion::property_equals(sym, "visibility", "pub"));
+        claim.add_assertion(ProofAssertion::range_intersection_empty((0, 10), (20, 50)));
         claims.push(claim);
     }
 

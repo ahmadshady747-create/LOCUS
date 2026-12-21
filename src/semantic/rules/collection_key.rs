@@ -42,7 +42,8 @@ impl SemanticRule for CollectionKeyRule {
         for line in lines {
             let trimmed = line.trim();
             // Skip comments
-            if !trimmed.starts_with("//") && !trimmed.starts_with("/*") && !trimmed.starts_with('*') {
+            if !trimmed.starts_with("//") && !trimmed.starts_with("/*") && !trimmed.starts_with('*')
+            {
                 let patterns = [
                     (".set({", "map.set"),
                     (".get({", "map.get"),
@@ -55,7 +56,12 @@ impl SemanticRule for CollectionKeyRule {
                     if line.contains(pat) && !is_inside_string_literal(line, pat) {
                         let col_offset = line.find(pat).unwrap_or(0);
                         let byte_offset = current_offset + col_offset;
-                        let location = ViolationLocation::from_offset(source, byte_offset, pat.len(), Some(sym.to_string()));
+                        let location = ViolationLocation::from_offset(
+                            source,
+                            byte_offset,
+                            pat.len(),
+                            Some(sym.to_string()),
+                        );
 
                         violations.push(SemanticViolation::new(
                             self.id(),

@@ -161,7 +161,10 @@ mod tests {
         "#;
 
         let violations = engine.check_source(clean_source, LanguageId::TypeScript);
-        assert!(violations.is_empty(), "Zero false positives expected on comments/strings");
+        assert!(
+            violations.is_empty(),
+            "Zero false positives expected on comments/strings"
+        );
     }
 
     #[test]
@@ -191,7 +194,10 @@ mod tests {
         let elapsed = start.elapsed();
         let avg_ms = (elapsed.as_secs_f64() * 1000.0) / (iterations as f64);
 
-        println!("⚡ Average 5,000-line Semantic Rules Evaluation Latency: {:.4}ms", avg_ms);
+        println!(
+            "⚡ Average 5,000-line Semantic Rules Evaluation Latency: {:.4}ms",
+            avg_ms
+        );
 
         let budget_ms = if cfg!(debug_assertions) { 250.0 } else { 50.0 };
         assert!(

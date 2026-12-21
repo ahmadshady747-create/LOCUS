@@ -154,6 +154,8 @@ pub struct SwarmTaskNode {
 
 impl SwarmTaskNode {
     /// Constructs a new task node with dependencies.
+    // Public constructor signature kept intact to preserve compatibility with callers/tests.
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         title: impl Into<String>,
         index: usize,
@@ -195,7 +197,11 @@ pub struct ExecutionDag {
 impl ExecutionDag {
     /// Returns the maximum parallel concurrency (width) of the DAG.
     pub fn max_concurrency(&self) -> usize {
-        self.execution_levels.iter().map(|lvl| lvl.len()).max().unwrap_or(0)
+        self.execution_levels
+            .iter()
+            .map(|lvl| lvl.len())
+            .max()
+            .unwrap_or(0)
     }
 
     /// Returns the number of execution tiers (depth) of the DAG.
