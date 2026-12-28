@@ -11,12 +11,8 @@ fn test_simd_dot_product_equivalence_scalar_vs_avx2_vs_neon() {
     let lengths = [8, 16, 32, 64, 128, 256, 300];
 
     for &len in &lengths {
-        let a: Vec<i8> = (0..len)
-            .map(|i| (((i * 17) % 255) as i32 - 127) as i8)
-            .collect();
-        let b: Vec<i8> = (0..len)
-            .map(|i| (((i * 31) % 255) as i32 - 127) as i8)
-            .collect();
+        let a: Vec<i8> = (0..len).map(|i| (((i * 17) % 255) - 127) as i8).collect();
+        let b: Vec<i8> = (0..len).map(|i| (((i * 31) % 255) - 127) as i8).collect();
 
         let scalar_res = dot_product_scalar(&a, &b);
         let avx2_res = dot_product_avx2_chunked(&a, &b);
@@ -43,12 +39,8 @@ fn test_simd_dot_product_equivalence_scalar_vs_avx2_vs_neon() {
 
 #[test]
 fn test_simd_dot_product_distance_inversion() {
-    let a: Vec<i8> = (0..64)
-        .map(|i| (((i * 7) % 200) as i32 - 100) as i8)
-        .collect();
-    let b: Vec<i8> = (0..64)
-        .map(|i| (((i * 13) % 200) as i32 - 100) as i8)
-        .collect();
+    let a: Vec<i8> = (0..64).map(|i| (((i * 7) % 200) - 100) as i8).collect();
+    let b: Vec<i8> = (0..64).map(|i| (((i * 13) % 200) - 100) as i8).collect();
 
     let dot = dot_product_i8(&a, &b);
     let dist = distance(&a, &b);
@@ -95,12 +87,8 @@ fn test_simd_zero_heap_scratch_search_consistency() {
 
 #[test]
 fn test_simd_dot_product_latency_sub_20us() {
-    let a: Vec<i8> = (0..64)
-        .map(|i| (((i * 23) % 255) as i32 - 127) as i8)
-        .collect();
-    let b: Vec<i8> = (0..64)
-        .map(|i| (((i * 29) % 255) as i32 - 127) as i8)
-        .collect();
+    let a: Vec<i8> = (0..64).map(|i| (((i * 23) % 255) - 127) as i8).collect();
+    let b: Vec<i8> = (0..64).map(|i| (((i * 29) % 255) - 127) as i8).collect();
 
     let iterations = 20_000;
     let start = Instant::now();
@@ -132,7 +120,13 @@ fn test_hnsw_top_k_nearest_neighbor_accuracy() {
 
     for id in 1u64..=40u64 {
         let other_vec: Vec<i8> = (0..DEFAULT_DIM)
-            .map(|i| if (i + id as usize) % 2 == 0 { -40 } else { 40 })
+            .map(|i| {
+                if (i + id as usize).is_multiple_of(2) {
+                    -40
+                } else {
+                    40
+                }
+            })
             .collect();
         index.insert(id, other_vec);
     }

@@ -121,7 +121,13 @@ mod tests {
     use crate::search::hybrid_mmap::simd::types::ScoredVector;
     use crate::types::{Language, SymbolKind};
 
-    fn make_test_doc(id: u64, name: &str, kind: SymbolKind, lang: Language, path: &str) -> SymbolDocument {
+    fn make_test_doc(
+        id: u64,
+        name: &str,
+        kind: SymbolKind,
+        lang: Language,
+        path: &str,
+    ) -> SymbolDocument {
         SymbolDocument::new(
             id,
             path,
@@ -142,8 +148,20 @@ mod tests {
             vector_weight: 1.0,
         };
 
-        let doc1 = make_test_doc(101, "validate_token", SymbolKind::Function, Language::Rust, "src/auth/jwt.rs");
-        let doc2 = make_test_doc(102, "sign_token", SymbolKind::Function, Language::Rust, "src/auth/jwt.rs");
+        let doc1 = make_test_doc(
+            101,
+            "validate_token",
+            SymbolKind::Function,
+            Language::Rust,
+            "src/auth/jwt.rs",
+        );
+        let doc2 = make_test_doc(
+            102,
+            "sign_token",
+            SymbolKind::Function,
+            Language::Rust,
+            "src/auth/jwt.rs",
+        );
 
         let lexical_hits = vec![
             LexicalCandidate {
@@ -180,7 +198,9 @@ mod tests {
             },
         ];
 
-        let docs = vec![(101, doc1), (102, doc2)].into_iter().collect::<std::collections::HashMap<_, _>>();
+        let docs = vec![(101, doc1), (102, doc2)]
+            .into_iter()
+            .collect::<std::collections::HashMap<_, _>>();
         let doc_lookup = |id: u64| docs.get(&id).cloned();
 
         let (fused, stats) = ReciprocalRankFusionEngine::fuse_results(
@@ -202,7 +222,12 @@ mod tests {
 
         for hit in &fused {
             let diff = (hit.combined_rrf_score - expected_score).abs();
-            assert!(diff < 1e-6, "RRF score ({}) must match expected ({})", hit.combined_rrf_score, expected_score);
+            assert!(
+                diff < 1e-6,
+                "RRF score ({}) must match expected ({})",
+                hit.combined_rrf_score,
+                expected_score
+            );
         }
     }
 
@@ -210,9 +235,27 @@ mod tests {
     fn test_ast_scoped_kind_filtering() {
         let coordinator = HybridSearchCoordinator::new();
 
-        let doc_fn = make_test_doc(201, "execute_transaction", SymbolKind::Function, Language::Rust, "src/tx.rs");
-        let doc_struct = make_test_doc(202, "TransactionContext", SymbolKind::Struct, Language::Rust, "src/tx.rs");
-        let doc_trait = make_test_doc(203, "TransactionHandler", SymbolKind::Trait, Language::Rust, "src/tx.rs");
+        let doc_fn = make_test_doc(
+            201,
+            "execute_transaction",
+            SymbolKind::Function,
+            Language::Rust,
+            "src/tx.rs",
+        );
+        let doc_struct = make_test_doc(
+            202,
+            "TransactionContext",
+            SymbolKind::Struct,
+            Language::Rust,
+            "src/tx.rs",
+        );
+        let doc_trait = make_test_doc(
+            203,
+            "TransactionHandler",
+            SymbolKind::Trait,
+            Language::Rust,
+            "src/tx.rs",
+        );
 
         coordinator.index_symbol(doc_fn, None);
         coordinator.index_symbol(doc_struct, None);
@@ -241,8 +284,20 @@ mod tests {
     fn test_deterministic_tie_breaking() {
         let config = RrfConfig::default();
 
-        let doc1 = make_test_doc(500, "handler_b", SymbolKind::Function, Language::Rust, "src/b.rs");
-        let doc2 = make_test_doc(300, "handler_a", SymbolKind::Function, Language::Rust, "src/a.rs");
+        let doc1 = make_test_doc(
+            500,
+            "handler_b",
+            SymbolKind::Function,
+            Language::Rust,
+            "src/b.rs",
+        );
+        let doc2 = make_test_doc(
+            300,
+            "handler_a",
+            SymbolKind::Function,
+            Language::Rust,
+            "src/a.rs",
+        );
 
         // Equal combined RRF scores across lexical and vector channels
         // doc1: lexical rank 1, vector rank 2 -> 1/61 + 1/62
@@ -281,7 +336,9 @@ mod tests {
             },
         ];
 
-        let docs = vec![(500, doc1), (300, doc2)].into_iter().collect::<std::collections::HashMap<_, _>>();
+        let docs = vec![(500, doc1), (300, doc2)]
+            .into_iter()
+            .collect::<std::collections::HashMap<_, _>>();
         let doc_lookup = |id: u64| docs.get(&id).cloned();
 
         let (fused, _) = ReciprocalRankFusionEngine::fuse_results(
@@ -335,7 +392,10 @@ mod tests {
         let total_ms = start.elapsed().as_secs_f64() * 1000.0;
         let avg_latency_ms = total_ms / (iterations as f64);
 
-        println!("⚡ Average Hybrid RRF Search Latency: {:.4}ms", avg_latency_ms);
+        println!(
+            "⚡ Average Hybrid RRF Search Latency: {:.4}ms",
+            avg_latency_ms
+        );
 
         let budget = if cfg!(debug_assertions) { 20.0 } else { 0.25 };
         assert!(

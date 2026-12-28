@@ -105,7 +105,10 @@ impl ToolSecurityCertificate {
         timestamp: u64,
     ) -> Self {
         let sha256 = compute_sha256(source_code.as_bytes());
-        let sig_seed = format!("{}:{}:{:?}:{}", tool_id, sha256, granted_capabilities, timestamp);
+        let sig_seed = format!(
+            "{}:{}:{:?}:{}",
+            tool_id, sha256, granted_capabilities, timestamp
+        );
         let issuer_signature = format!("LOCUS-VERIFIED:{}", compute_sha256(sig_seed.as_bytes()));
 
         Self {
@@ -165,29 +168,38 @@ const K: [u32; 64] = [
 /// Computes the standard cryptographic SHA-256 hash in pure 100% safe Rust.
 pub fn compute_sha256(data: &[u8]) -> String {
     let mut h: [u32; 8] = [
-        0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
-        0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
+        0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab,
+        0x5be0cd19,
     ];
 
     let mut msg = data.to_vec();
     let bit_len = (data.len() as u64) * 8;
 
     msg.push(0x80);
-    while (msg.len() + 8) % 64 != 0 {
+    while !(msg.len() + 8).is_multiple_of(64) {
         msg.push(0x00);
     }
     msg.extend_from_slice(&bit_len.to_be_bytes());
 
-    for chunk in msg.chunks_exact(64) {
+    let (blocks, _) = msg.as_chunks::<64>();
+    for chunk in blocks {
         let mut w = [0u32; 64];
         for (i, w_elem) in w.iter_mut().take(16).enumerate() {
             let start = i * 4;
-            *w_elem = u32::from_be_bytes([chunk[start], chunk[start + 1], chunk[start + 2], chunk[start + 3]]);
+            *w_elem = u32::from_be_bytes([
+                chunk[start],
+                chunk[start + 1],
+                chunk[start + 2],
+                chunk[start + 3],
+            ]);
         }
         for i in 16..64 {
             let s0 = w[i - 15].rotate_right(7) ^ w[i - 15].rotate_right(18) ^ (w[i - 15] >> 3);
             let s1 = w[i - 2].rotate_right(17) ^ w[i - 2].rotate_right(19) ^ (w[i - 2] >> 10);
-            w[i] = w[i - 16].wrapping_add(s0).wrapping_add(w[i - 7]).wrapping_add(s1);
+            w[i] = w[i - 16]
+                .wrapping_add(s0)
+                .wrapping_add(w[i - 7])
+                .wrapping_add(s1);
         }
 
         let mut a = h[0];
@@ -202,7 +214,11 @@ pub fn compute_sha256(data: &[u8]) -> String {
         for i in 0..64 {
             let s1 = e.rotate_right(6) ^ e.rotate_right(11) ^ e.rotate_right(25);
             let ch = (e & f) ^ ((!e) & g);
-            let temp1 = h_var.wrapping_add(s1).wrapping_add(ch).wrapping_add(K[i]).wrapping_add(w[i]);
+            let temp1 = h_var
+                .wrapping_add(s1)
+                .wrapping_add(ch)
+                .wrapping_add(K[i])
+                .wrapping_add(w[i]);
             let s0 = a.rotate_right(2) ^ a.rotate_right(13) ^ a.rotate_right(22);
             let maj = (a & b) ^ (a & c) ^ (b & c);
             let temp2 = s0.wrapping_add(maj);

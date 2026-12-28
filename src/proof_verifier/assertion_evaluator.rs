@@ -108,8 +108,7 @@ impl AssertionEvaluator {
             let matches_kind = if let Some(target_k) = expected_kind {
                 node.kind() == target_k || is_kind_compatible(node.kind(), target_k)
             } else {
-                format!("{:?}", node.kind())
-                    .eq_ignore_ascii_case(node_kind)
+                format!("{:?}", node.kind()).eq_ignore_ascii_case(node_kind)
                     || format!("{:?}", node.kind())
                         .to_lowercase()
                         .contains(&node_kind.to_lowercase())
@@ -195,7 +194,10 @@ impl AssertionEvaluator {
 
                 let actual_val = match prop_lower.as_str() {
                     "visibility" => {
-                        if node_tokens.iter().any(|&(k, _)| k == SyntaxKind::PubKw || k == SyntaxKind::PublicKw) {
+                        if node_tokens
+                            .iter()
+                            .any(|&(k, _)| k == SyntaxKind::PubKw || k == SyntaxKind::PublicKw)
+                        {
                             "pub"
                         } else if node_tokens.iter().any(|&(k, _)| k == SyntaxKind::ExportKw) {
                             "export"
@@ -204,13 +206,24 @@ impl AssertionEvaluator {
                             if let Some(pos) = tokens.iter().position(|&(_, t)| t == node_id) {
                                 let window_start = pos.saturating_sub(6);
                                 let prev_tokens = &tokens[window_start..pos];
-                                if prev_tokens.iter().any(|&(k, _)| k == SyntaxKind::PubKw || k == SyntaxKind::PublicKw) {
+                                if prev_tokens.iter().any(|&(k, _)| {
+                                    k == SyntaxKind::PubKw || k == SyntaxKind::PublicKw
+                                }) {
                                     "pub"
-                                } else if prev_tokens.iter().any(|&(k, _)| k == SyntaxKind::ExportKw) {
+                                } else if prev_tokens
+                                    .iter()
+                                    .any(|&(k, _)| k == SyntaxKind::ExportKw)
+                                {
                                     "export"
-                                } else if prev_tokens.iter().any(|&(k, _)| k == SyntaxKind::PrivateKw) {
+                                } else if prev_tokens
+                                    .iter()
+                                    .any(|&(k, _)| k == SyntaxKind::PrivateKw)
+                                {
                                     "private"
-                                } else if prev_tokens.iter().any(|&(k, _)| k == SyntaxKind::ProtectedKw) {
+                                } else if prev_tokens
+                                    .iter()
+                                    .any(|&(k, _)| k == SyntaxKind::ProtectedKw)
+                                {
                                     "protected"
                                 } else {
                                     "default"
@@ -289,14 +302,20 @@ impl AssertionEvaluator {
                 "visibility" => {
                     if context_window.iter().any(|&(k, _)| k == SyntaxKind::PubKw) {
                         "pub"
-                    } else if context_window.iter().any(|&(k, _)| k == SyntaxKind::ExportKw) {
+                    } else if context_window
+                        .iter()
+                        .any(|&(k, _)| k == SyntaxKind::ExportKw)
+                    {
                         "export"
                     } else {
                         "default"
                     }
                 }
                 "async" => {
-                    if context_window.iter().any(|&(k, _)| k == SyntaxKind::AsyncKw) {
+                    if context_window
+                        .iter()
+                        .any(|&(k, _)| k == SyntaxKind::AsyncKw)
+                    {
                         "true"
                     } else {
                         "false"
@@ -363,7 +382,10 @@ impl AssertionEvaluator {
                 if let Some(ck) = c_kind {
                     let p_text = parent.text();
                     let p_tokens = tokenize(&p_text);
-                    if p_tokens.iter().any(|&(k, _)| k == ck || is_kind_compatible(k, ck)) {
+                    if p_tokens
+                        .iter()
+                        .any(|&(k, _)| k == ck || is_kind_compatible(k, ck))
+                    {
                         return Ok(());
                     }
                 }
@@ -498,7 +520,9 @@ impl AssertionEvaluator {
 fn map_str_to_syntax_kind(name: &str) -> Option<SyntaxKind> {
     let clean = name.trim().to_lowercase();
     match clean.as_str() {
-        "functiondecl" | "functiondeclaration" | "function" | "fn" => Some(SyntaxKind::FunctionDecl),
+        "functiondecl" | "functiondeclaration" | "function" | "fn" => {
+            Some(SyntaxKind::FunctionDecl)
+        }
         "structdecl" | "structdeclaration" | "struct" => Some(SyntaxKind::StructDecl),
         "enumdecl" | "enumdeclaration" | "enum" => Some(SyntaxKind::EnumDecl),
         "traitdecl" | "traitdeclaration" | "trait" => Some(SyntaxKind::TraitDecl),
@@ -517,23 +541,32 @@ fn map_str_to_syntax_kind(name: &str) -> Option<SyntaxKind> {
 
 /// Checks compatibility between syntax kinds (e.g. keywords and composite declarations).
 fn is_kind_compatible(actual: SyntaxKind, target: SyntaxKind) -> bool {
-    match (actual, target) {
-        (SyntaxKind::FnKw | SyntaxKind::DefKw | SyntaxKind::FuncKw, SyntaxKind::FunctionDecl) => {
-            true
-        }
-        (SyntaxKind::FunctionDecl, SyntaxKind::FnKw | SyntaxKind::DefKw) => true,
-        (SyntaxKind::StructKw, SyntaxKind::StructDecl) => true,
-        (SyntaxKind::EnumKw, SyntaxKind::EnumDecl) => true,
-        (SyntaxKind::TraitKw | SyntaxKind::InterfaceKw, SyntaxKind::TraitDecl | SyntaxKind::InterfaceDecl) => true,
-        (SyntaxKind::ClassKw, SyntaxKind::ClassDecl) => true,
-        (SyntaxKind::LetKw | SyntaxKind::ConstKw | SyntaxKind::VarKw, SyntaxKind::VariableDecl) => {
-            true
-        }
-        (SyntaxKind::IfKw, SyntaxKind::IfStmt) => true,
-        (SyntaxKind::ReturnKw | SyntaxKind::ReturnExpr, SyntaxKind::ReturnStmt) => true,
-        (SyntaxKind::OpenBrace, SyntaxKind::Block) => true,
-        _ => false,
-    }
+    matches!(
+        (actual, target),
+        (
+            SyntaxKind::FnKw | SyntaxKind::DefKw | SyntaxKind::FuncKw,
+            SyntaxKind::FunctionDecl
+        ) | (
+            SyntaxKind::FunctionDecl,
+            SyntaxKind::FnKw | SyntaxKind::DefKw
+        ) | (SyntaxKind::StructKw, SyntaxKind::StructDecl)
+            | (SyntaxKind::EnumKw, SyntaxKind::EnumDecl)
+            | (
+                SyntaxKind::TraitKw | SyntaxKind::InterfaceKw,
+                SyntaxKind::TraitDecl | SyntaxKind::InterfaceDecl
+            )
+            | (SyntaxKind::ClassKw, SyntaxKind::ClassDecl)
+            | (
+                SyntaxKind::LetKw | SyntaxKind::ConstKw | SyntaxKind::VarKw,
+                SyntaxKind::VariableDecl
+            )
+            | (SyntaxKind::IfKw, SyntaxKind::IfStmt)
+            | (
+                SyntaxKind::ReturnKw | SyntaxKind::ReturnExpr,
+                SyntaxKind::ReturnStmt
+            )
+            | (SyntaxKind::OpenBrace, SyntaxKind::Block)
+    )
 }
 
 /// Extracts the primary identifier token from a `SyntaxNode`.

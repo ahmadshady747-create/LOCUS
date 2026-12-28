@@ -225,7 +225,9 @@ impl ViolationKind {
         let norm = name.trim().to_ascii_uppercase().replace('-', "_");
         match norm.as_str() {
             "DIV_BY_ZERO" | "DIVISIONBYZERO" | "DIVISION_BY_ZERO" => Some(Self::DivisionByZero),
-            "ARRAY_OOB" | "ARRAYOUTOFBOUNDS" | "ARRAY_OUT_OF_BOUNDS" => Some(Self::ArrayOutOfBounds),
+            "ARRAY_OOB" | "ARRAYOUTOFBOUNDS" | "ARRAY_OUT_OF_BOUNDS" => {
+                Some(Self::ArrayOutOfBounds)
+            }
             "UNSAFE_UNWRAP" | "UNSAFEUNWRAP" => Some(Self::UnsafeUnwrap),
             "ASYNC_MUTEX_DEADLOCK" | "ASYNCMUTEXACROSSAWAIT" => Some(Self::AsyncMutexAcrossAwait),
             "REDOS_PATTERN" | "REDOSPATTERN" => Some(Self::ReDoSPattern),
@@ -245,16 +247,28 @@ impl ViolationKind {
             "DYNAMIC_CODE_EVAL" | "DYNAMICCODEEVAL" => Some(Self::DynamicCodeEval),
             "UNTYPED_UNION_ACCESS" | "UNTYPEDUNIONACCESS" => Some(Self::UntypedUnionAccess),
             "CIRCULAR_MEM_LEAK" | "CIRCULARMEMLEAK" => Some(Self::CircularMemLeak),
-            "ASYNC_CANCELLATION_SAFETY" | "ASYNCCANCELLATIONSAFETY" => Some(Self::AsyncCancellationSafety),
+            "ASYNC_CANCELLATION_SAFETY" | "ASYNCCANCELLATIONSAFETY" => {
+                Some(Self::AsyncCancellationSafety)
+            }
             "CONSTANT_TIME_CRYPTO" | "CONSTANTTIMECRYPTO" => Some(Self::ConstantTimeCrypto),
-            "EXHAUSTIVE_ENUM_NARROWING" | "EXHAUSTIVEENUMNARROWING" => Some(Self::ExhaustiveEnumNarrowing),
-            "RESOURCE_DESCRIPTOR_LEAK" | "RESOURCEDESCRIPTORLEAK" => Some(Self::ResourceDescriptorLeak),
+            "EXHAUSTIVE_ENUM_NARROWING" | "EXHAUSTIVEENUMNARROWING" => {
+                Some(Self::ExhaustiveEnumNarrowing)
+            }
+            "RESOURCE_DESCRIPTOR_LEAK" | "RESOURCEDESCRIPTORLEAK" => {
+                Some(Self::ResourceDescriptorLeak)
+            }
             "SSRF_UNSAFE_FETCH" | "SSRFUNSAFEFETCH" => Some(Self::SsrfUnsafeFetch),
-            "UNBOUNDED_CHANNEL_DEADLOCK" | "UNBOUNDEDCHANNELDEADLOCK" => Some(Self::UnboundedChannelDeadlock),
+            "UNBOUNDED_CHANNEL_DEADLOCK" | "UNBOUNDEDCHANNELDEADLOCK" => {
+                Some(Self::UnboundedChannelDeadlock)
+            }
             "PROTOTYPE_POLLUTION" | "PROTOTYPEPOLLUTION" => Some(Self::PrototypePollution),
-            "CORS_WILDCARD_CREDENTIALS" | "CORSWILDCARDCREDENTIALS" => Some(Self::CorsWildcardCredentials),
+            "CORS_WILDCARD_CREDENTIALS" | "CORSWILDCARDCREDENTIALS" => {
+                Some(Self::CorsWildcardCredentials)
+            }
             "HARDCODED_KEY_ENTROPY" | "HARDCODEDKEYENTROPY" => Some(Self::HardcodedKeyEntropy),
-            "UNCHECKED_ARITHMETIC_OVERFLOW" | "UNCHECKEDARITHMETICOVERFLOW" => Some(Self::UncheckedArithmeticOverflow),
+            "UNCHECKED_ARITHMETIC_OVERFLOW" | "UNCHECKEDARITHMETICOVERFLOW" => {
+                Some(Self::UncheckedArithmeticOverflow)
+            }
             "ATOMIC_STATE_MUTATION" | "ATOMICSTATEMUTATION" => Some(Self::AtomicStateMutation),
             "UNSAFE_BLOCK" | "UNSAFEBLOCK" | "UNSAFE" => Some(Self::UnsafeBlock),
             _ => None,
@@ -647,7 +661,10 @@ pub enum Language {
 impl Language {
     /// Returns true if this language is a systems or high-performance language.
     pub fn is_systems(&self) -> bool {
-        matches!(self, Language::Rust | Language::C | Language::Cpp | Language::Go)
+        matches!(
+            self,
+            Language::Rust | Language::C | Language::Cpp | Language::Go
+        )
     }
 
     /// Returns true if this language is a frontend component or script language.

@@ -47,7 +47,10 @@ pub enum ProofAssertion {
 
 impl ProofAssertion {
     /// Constructs a `NodeExists` assertion.
-    pub fn node_exists(node_kind: impl Into<String>, identifier: Option<impl Into<String>>) -> Self {
+    pub fn node_exists(
+        node_kind: impl Into<String>,
+        identifier: Option<impl Into<String>>,
+    ) -> Self {
         Self::NodeExists {
             node_kind: node_kind.into(),
             identifier: identifier.map(|id| id.into()),
@@ -111,21 +114,31 @@ impl ProofAssertion {
 impl fmt::Display for ProofAssertion {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::NodeExists { node_kind, identifier } => {
+            Self::NodeExists {
+                node_kind,
+                identifier,
+            } => {
                 if let Some(id) = identifier {
                     write!(f, "NodeExists(kind: {}, id: '{}')", node_kind, id)
                 } else {
                     write!(f, "NodeExists(kind: {})", node_kind)
                 }
             }
-            Self::PropertyEquals { node_id, property, expected_value } => {
+            Self::PropertyEquals {
+                node_id,
+                property,
+                expected_value,
+            } => {
                 write!(
                     f,
                     "PropertyEquals(node: '{}', prop: '{}' == '{}')",
                     node_id, property, expected_value
                 )
             }
-            Self::ContainsSubNode { parent_kind, child_kind } => {
+            Self::ContainsSubNode {
+                parent_kind,
+                child_kind,
+            } => {
                 write!(
                     f,
                     "ContainsSubNode(parent: {}, child: {})",
@@ -226,9 +239,7 @@ pub enum ProofVerdict {
         failed_assertion_index: usize,
     },
     /// The claim could not be verified due to incomplete context, timeout, or boundary limits.
-    Unverifiable {
-        reason: String,
-    },
+    Unverifiable { reason: String },
 }
 
 impl ProofVerdict {
@@ -437,20 +448,21 @@ const K: [u32; 64] = [
 /// Computes standard cryptographic SHA-256 hash in pure 100% safe Rust.
 pub fn compute_sha256(data: &[u8]) -> String {
     let mut h: [u32; 8] = [
-        0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
-        0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
+        0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab,
+        0x5be0cd19,
     ];
 
     let mut msg = data.to_vec();
     let bit_len = (data.len() as u64) * 8;
 
     msg.push(0x80);
-    while (msg.len() + 8) % 64 != 0 {
+    while !(msg.len() + 8).is_multiple_of(64) {
         msg.push(0x00);
     }
     msg.extend_from_slice(&bit_len.to_be_bytes());
 
-    for chunk in msg.chunks_exact(64) {
+    let (blocks, _) = msg.as_chunks::<64>();
+    for chunk in blocks {
         let mut w = [0u32; 64];
         for (i, w_elem) in w.iter_mut().take(16).enumerate() {
             let start = i * 4;

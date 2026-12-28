@@ -34,15 +34,13 @@ impl MmapVectorWriter {
 
         let mut file = OpenOptions::new()
             .create(true)
+            .truncate(false)
             .read(true)
             .write(true)
             .open(&config.index_path)
             .map_err(|e| VectorStoreError::IoError(format!("Failed to open index file: {}", e)))?;
 
-        let file_len = file
-            .metadata()
-            .map(|m| m.len())
-            .unwrap_or(0);
+        let file_len = file.metadata().map(|m| m.len()).unwrap_or(0);
 
         let header = if file_len >= VectorHeader::HEADER_SIZE as u64 {
             // Read existing header
@@ -60,22 +58,22 @@ impl MmapVectorWriter {
 
             let version = u16::from_le_bytes([hdr_bytes[4], hdr_bytes[5]]);
             let dim_num = u16::from_le_bytes([hdr_bytes[6], hdr_bytes[7]]);
-            let total_count = u64::from_le_bytes(
-                hdr_bytes[8..16]
-                    .try_into()
-                    .unwrap_or([0; 8]),
-            );
-            let stride = u32::from_le_bytes(
-                hdr_bytes[16..20]
-                    .try_into()
-                    .unwrap_or([0; 4]),
-            );
+            let total_count = u64::from_le_bytes(hdr_bytes[8..16].try_into().unwrap_or([0; 8]));
+            let stride = u32::from_le_bytes(hdr_bytes[16..20].try_into().unwrap_or([0; 4]));
 
             if dim_num != config.target_dimension.0 {
                 return Err(VectorStoreError::DimensionMismatch {
                     expected: config.target_dimension.0,
                     found: dim_num,
                 });
+            }
+
+            let min_stride = VectorDimension(dim_num).record_stride_bytes();
+            if (stride as usize) < min_stride {
+                return Err(VectorStoreError::CorruptedHeader(format!(
+                    "Record stride {} is smaller than minimum required {} bytes for {}D vectors",
+                    stride, min_stride, dim_num
+                )));
             }
 
             VectorHeader {
@@ -85,8 +83,14 @@ impl MmapVectorWriter {
                 total_vectors_count: total_count,
                 stride_bytes: stride,
             }
+        } else if file_len > 0 {
+            return Err(VectorStoreError::CorruptedHeader(format!(
+                "Truncated header: found {} bytes, expected at least {} bytes",
+                file_len,
+                VectorHeader::HEADER_SIZE
+            )));
         } else {
-            // Initialize new header
+            // Initialize new header for a brand-new empty file
             let hdr = VectorHeader::new(config.target_dimension);
             file.seek(SeekFrom::Start(0))
                 .map_err(|e| VectorStoreError::IoError(e.to_string()))?;
@@ -179,7 +183,12 @@ impl MmapVectorWriter {
             let raw_hdr = Self::encode_header(&self.header);
             self.memory_buffer[0..VectorHeader::HEADER_SIZE].copy_from_slice(&raw_hdr);
         } else if let Some(ref mut file) = self.file_handle {
-            let offset = VectorHeader::HEADER_SIZE as u64 + vector_index * (stride as u64);
+            let offset = vector_index
+                .checked_mul(stride as u64)
+                .and_then(|rel| (VectorHeader::HEADER_SIZE as u64).checked_add(rel))
+                .ok_or(VectorStoreError::CapacityExceeded(
+                    self.config.max_vectors_capacity,
+                ))?;
             file.seek(SeekFrom::Start(offset))
                 .map_err(|e| VectorStoreError::IoError(e.to_string()))?;
             file.write_all(&frame_buf)
@@ -214,5 +223,63 @@ impl MmapVectorWriter {
 
     pub fn memory_buffer(&self) -> &[u8] {
         &self.memory_buffer
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_open_rejects_partial_header_file_without_overwriting() {
+        let tmp_path = std::env::temp_dir().join(format!(
+            "locus_partial_hdr_{}_{}.idx",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0)
+        ));
+        let original = b"LOVS_PART".to_vec();
+        fs::write(&tmp_path, &original).expect("write partial file");
+
+        let cfg = MmapStoreConfig {
+            index_path: tmp_path.clone(),
+            target_dimension: VectorDimension(4),
+            max_vectors_capacity: 16,
+        };
+        let res = MmapVectorWriter::open(cfg);
+        assert!(matches!(res, Err(VectorStoreError::CorruptedHeader(_))));
+
+        // Original bytes must remain untouched on disk
+        let after = fs::read(&tmp_path).expect("read partial file");
+        assert_eq!(after, original);
+        let _ = fs::remove_file(&tmp_path);
+    }
+
+    #[test]
+    fn test_open_initializes_empty_file_cleanly() {
+        let tmp_path = std::env::temp_dir().join(format!(
+            "locus_empty_hdr_{}_{}.idx",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0)
+        ));
+        fs::write(&tmp_path, []).expect("create empty file");
+
+        let cfg = MmapStoreConfig {
+            index_path: tmp_path.clone(),
+            target_dimension: VectorDimension(4),
+            max_vectors_capacity: 16,
+        };
+        let writer = MmapVectorWriter::open(cfg).expect("empty file should initialize header");
+        assert_eq!(writer.total_vectors(), 0);
+        assert_eq!(
+            fs::metadata(&tmp_path).expect("metadata").len(),
+            VectorHeader::HEADER_SIZE as u64
+        );
+        let _ = fs::remove_file(&tmp_path);
     }
 }

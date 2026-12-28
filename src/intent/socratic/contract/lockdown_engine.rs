@@ -31,7 +31,7 @@ impl SpecLockdownEngine {
 
         // Populate resolution hints and design invariants
         contract.resolution_hints = resolution.synthesized_contract_hints.clone();
-        
+
         // Enforce invariants based on resolution invariants
         let mut bitset = InvariantBitset::new();
         for inv_str in &resolution.enforced_invariants {

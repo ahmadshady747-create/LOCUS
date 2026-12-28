@@ -85,16 +85,29 @@ export const HeaderBar = ({ title }: { title: string }) => {
 };
 "#;
         let driver = TypeScriptDriver::new();
-        let tree = driver.parse_lossless(source).expect("TS parsing must succeed");
-        assert_eq!(tree.source_lossless_text(), source, "TS CST must match original 100% byte-for-byte");
+        let tree = driver
+            .parse_lossless(source)
+            .expect("TS parsing must succeed");
+        assert_eq!(
+            tree.source_lossless_text(),
+            source,
+            "TS CST must match original 100% byte-for-byte"
+        );
 
         let symbols = driver.extract_symbols(&tree);
         println!("TS symbols: {:?}", symbols);
-        assert!(symbols.iter().any(|s| s.name == "UserCardComponent" && s.kind == SymbolKind::Struct));
-        assert!(symbols.iter().any(|s| s.name == "HeaderBar" && s.kind == SymbolKind::Function));
+        assert!(symbols
+            .iter()
+            .any(|s| s.name == "UserCardComponent" && s.kind == SymbolKind::Struct));
+        assert!(symbols
+            .iter()
+            .any(|s| s.name == "HeaderBar" && s.kind == SymbolKind::Function));
 
         let cfg = driver.compute_cfg(&tree);
-        assert!(cfg.node_count() >= 2, "CFG must generate nodes for basic blocks");
+        assert!(
+            cfg.node_count() >= 2,
+            "CFG must generate nodes for basic blocks"
+        );
     }
 
     #[test]
@@ -138,13 +151,23 @@ class _CounterViewState extends State<CounterView> {
 }
 "#;
         let driver = DartDriver::new();
-        let tree = driver.parse_lossless(source).expect("Dart parsing must succeed");
-        assert_eq!(tree.source_lossless_text(), source, "Dart CST must match original 100% byte-for-byte");
+        let tree = driver
+            .parse_lossless(source)
+            .expect("Dart parsing must succeed");
+        assert_eq!(
+            tree.source_lossless_text(),
+            source,
+            "Dart CST must match original 100% byte-for-byte"
+        );
 
         let symbols = driver.extract_symbols(&tree);
         eprintln!("DART SYMBOLS: {:#?}", symbols);
-        assert!(symbols.iter().any(|s| s.name == "CounterView" && s.kind == SymbolKind::Struct));
-        assert!(symbols.iter().any(|s| s.name == "build" && s.kind == SymbolKind::Function));
+        assert!(symbols
+            .iter()
+            .any(|s| s.name == "CounterView" && s.kind == SymbolKind::Struct));
+        assert!(symbols
+            .iter()
+            .any(|s| s.name == "build" && s.kind == SymbolKind::Function));
     }
 
     #[test]
@@ -168,12 +191,22 @@ async def collect_metrics(packets: List[TelemetryPacket], timeout: float = 5.0) 
     return True
 "#;
         let driver = PythonDriver::new();
-        let tree = driver.parse_lossless(source).expect("Python parsing must succeed");
-        assert_eq!(tree.source_lossless_text(), source, "Python CST must match original 100% byte-for-byte");
+        let tree = driver
+            .parse_lossless(source)
+            .expect("Python parsing must succeed");
+        assert_eq!(
+            tree.source_lossless_text(),
+            source,
+            "Python CST must match original 100% byte-for-byte"
+        );
 
         let symbols = driver.extract_symbols(&tree);
-        assert!(symbols.iter().any(|s| s.name == "TelemetryPacket" && s.kind == SymbolKind::Struct));
-        assert!(symbols.iter().any(|s| s.name == "collect_metrics" && s.kind == SymbolKind::Function));
+        assert!(symbols
+            .iter()
+            .any(|s| s.name == "TelemetryPacket" && s.kind == SymbolKind::Struct));
+        assert!(symbols
+            .iter()
+            .any(|s| s.name == "collect_metrics" && s.kind == SymbolKind::Function));
     }
 
     #[test]
@@ -200,13 +233,25 @@ class AuthController extends BaseController {
 }
 "#;
         let driver = PhpDriver::new();
-        let tree = driver.parse_lossless(source).expect("PHP parsing must succeed");
-        assert_eq!(tree.source_lossless_text(), source, "PHP CST must match original 100% byte-for-byte");
+        let tree = driver
+            .parse_lossless(source)
+            .expect("PHP parsing must succeed");
+        assert_eq!(
+            tree.source_lossless_text(),
+            source,
+            "PHP CST must match original 100% byte-for-byte"
+        );
 
         let symbols = driver.extract_symbols(&tree);
-        assert!(symbols.iter().any(|s| s.name == "App\\Http\\Controllers" && s.kind == SymbolKind::Module));
-        assert!(symbols.iter().any(|s| s.name == "AuthController" && s.kind == SymbolKind::Struct));
-        assert!(symbols.iter().any(|s| s.name == "login" && s.kind == SymbolKind::Function));
+        assert!(symbols
+            .iter()
+            .any(|s| s.name == "App\\Http\\Controllers" && s.kind == SymbolKind::Module));
+        assert!(symbols
+            .iter()
+            .any(|s| s.name == "AuthController" && s.kind == SymbolKind::Struct));
+        assert!(symbols
+            .iter()
+            .any(|s| s.name == "login" && s.kind == SymbolKind::Function));
     }
 
     #[test]
@@ -239,13 +284,25 @@ public class OrderController {
 public record OrderResponse(UUID orderId, String status, double totalAmount) {}
 "#;
         let driver = JavaDriver::new();
-        let tree = driver.parse_lossless(source).expect("Java parsing must succeed");
-        assert_eq!(tree.source_lossless_text(), source, "Java CST must match original 100% byte-for-byte");
+        let tree = driver
+            .parse_lossless(source)
+            .expect("Java parsing must succeed");
+        assert_eq!(
+            tree.source_lossless_text(),
+            source,
+            "Java CST must match original 100% byte-for-byte"
+        );
 
         let symbols = driver.extract_symbols(&tree);
-        assert!(symbols.iter().any(|s| s.name == "com.locus.enterprise.order" && s.kind == SymbolKind::Module));
-        assert!(symbols.iter().any(|s| s.name == "OrderController" && s.kind == SymbolKind::Struct));
-        assert!(symbols.iter().any(|s| s.name == "OrderResponse" && s.kind == SymbolKind::Struct));
+        assert!(symbols
+            .iter()
+            .any(|s| s.name == "com.locus.enterprise.order" && s.kind == SymbolKind::Module));
+        assert!(symbols
+            .iter()
+            .any(|s| s.name == "OrderController" && s.kind == SymbolKind::Struct));
+        assert!(symbols
+            .iter()
+            .any(|s| s.name == "OrderResponse" && s.kind == SymbolKind::Struct));
     }
 
     // --- 2. Component Tree Extractor Tests (React & Flutter) ---
@@ -273,7 +330,11 @@ export function DashboardLayout() {
         let trees = extractor.extract(source, Language::Tsx);
         assert!(!trees.is_empty(), "Should extract JSX root node");
         let total = extractor.total_nodes(&trees);
-        assert!(total >= 5, "Should extract nested tree hierarchy (total >= 5, got {})", total);
+        assert!(
+            total >= 5,
+            "Should extract nested tree hierarchy (total >= 5, got {})",
+            total
+        );
 
         let cards = extractor.find_by_name(&trees, "Card");
         assert_eq!(cards.len(), 2, "Should find 2 Card components");
@@ -305,7 +366,10 @@ Widget build(BuildContext context) {
         let scaffolds = extractor.find_by_name(&trees, "Scaffold");
         assert!(!scaffolds.is_empty(), "Should find Scaffold widget");
         let columns = extractor.find_by_name(&trees, "Column");
-        assert!(!columns.is_empty(), "Should find Column widget with LayoutRole::Column");
+        assert!(
+            !columns.is_empty(),
+            "Should find Column widget with LayoutRole::Column"
+        );
         if let Some(col) = columns.first() {
             assert_eq!(col.layout_role, LayoutRole::Column);
         }
@@ -337,8 +401,15 @@ export function AsyncCounter() {
         let report = tracker.analyze(hazardous_code, Language::Tsx);
         assert_eq!(report.total_state_variables, 1);
         assert_eq!(report.graph.sources[0].name, "count");
-        assert!(report.hazard_count > 0, "Should detect ASYNC_NON_FUNCTIONAL_STATE_UPDATE hazard");
-        assert!(report.graph.hazards.iter().any(|h| h.hazard_type == "ASYNC_NON_FUNCTIONAL_STATE_UPDATE"));
+        assert!(
+            report.hazard_count > 0,
+            "Should detect ASYNC_NON_FUNCTIONAL_STATE_UPDATE hazard"
+        );
+        assert!(report
+            .graph
+            .hazards
+            .iter()
+            .any(|h| h.hazard_type == "ASYNC_NON_FUNCTIONAL_STATE_UPDATE"));
     }
 
     #[test]
@@ -386,7 +457,10 @@ export const Card = ({ id, name }: { id: string; name: string }) => {
         let total_time_ms = start.elapsed().as_secs_f64() * 1000.0;
         let avg_latency_ms = total_time_ms / (iterations as f64);
 
-        println!("⚡ Average Polyglot CST Parsing Latency: {:.4}ms", avg_latency_ms);
+        println!(
+            "⚡ Average Polyglot CST Parsing Latency: {:.4}ms",
+            avg_latency_ms
+        );
         let budget = if cfg!(debug_assertions) { 0.50 } else { 0.05 };
         assert!(
             avg_latency_ms < budget,

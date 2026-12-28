@@ -44,7 +44,9 @@ mod tests {
 
         // Test Rust dispatch
         let rust_code = "pub fn add(a: i32, b: i32) -> i32 { a + b }";
-        let tree = reg.parse_lossless(rust_code, &LanguageId::Rust).expect("Rust parse success");
+        let tree = reg
+            .parse_lossless(rust_code, &LanguageId::Rust)
+            .expect("Rust parse success");
         assert_eq!(tree.source_lossless_text(), rust_code);
 
         let symbols = reg.extract_symbols(&tree);
@@ -139,7 +141,10 @@ mod tests {
 
         assert_eq!(cfg.cyclomatic_complexity(), 2);
         assert!(!cfg.has_dead_code());
-        assert!(cfg.nodes.iter().any(|n| n.kind == CfgNodeKind::BranchCondition));
+        assert!(cfg
+            .nodes
+            .iter()
+            .any(|n| n.kind == CfgNodeKind::BranchCondition));
         assert!(cfg.nodes.iter().any(|n| n.kind == CfgNodeKind::Return));
     }
 

@@ -42,13 +42,18 @@ jobs:
       - name: Setup Rust Cache
         uses: Swatinem/rust-cache@v2
 
+      - name: Check Formatting
+        run: cargo fmt --check
+
       - name: Run Clippy Linter
-        run: cargo clippy --all-targets --all-features
+        run: cargo clippy --all-targets --all-features -- -D warnings
+
+      - name: Run Static Self-Check
+        if: runner.os == 'Linux'
+        run: python3 scripts/static_self_check.py
 
       - name: Build Release Binaries & Targets
         run: cargo build --release --all-targets
 
       - name: Run Test Suite & Invariant Verification
         run: cargo test --release --lib --bins --tests
-
-

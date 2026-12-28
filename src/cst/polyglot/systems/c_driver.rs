@@ -5,8 +5,8 @@
 
 #![forbid(unsafe_code)]
 
-use std::sync::LazyLock;
 use regex::Regex;
+use std::sync::LazyLock;
 
 use crate::cst::green::{GreenNode, GreenNodeBuilder, SyntaxKind, TextRange, TextSize};
 use crate::cst::lexer::tokenize;
@@ -27,7 +27,10 @@ use crate::guard::AstGuard;
 use crate::types::{ResolvedSymbol, SymbolKind};
 
 static RE_C_FN: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?m)^[ \t]*(?:[a-zA-Z_][a-zA-Z0-9_:*&<>\s]+)\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*\([^)]*\)\s*\{").unwrap()
+    Regex::new(
+        r"(?m)^[ \t]*(?:[a-zA-Z_][a-zA-Z0-9_:*&<>\s]+)\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*\([^)]*\)\s*\{",
+    )
+    .unwrap()
 });
 
 static RE_C_STRUCT: LazyLock<Regex> = LazyLock::new(|| {
@@ -81,8 +84,14 @@ impl CCstDriver {
                 } else if kind == SyntaxKind::EnumKw {
                     builder.start_node(SyntaxKind::EnumDecl);
                     in_decl = true;
-                } else if (kind == SyntaxKind::Ident || kind == SyntaxKind::ExternKw || kind == SyntaxKind::StaticKw || kind == SyntaxKind::InlineKw)
-                    && tokens[i + 1..len].iter().take(10).any(|(k, _)| *k == SyntaxKind::OpenParen)
+                } else if (kind == SyntaxKind::Ident
+                    || kind == SyntaxKind::ExternKw
+                    || kind == SyntaxKind::StaticKw
+                    || kind == SyntaxKind::InlineKw)
+                    && tokens[i + 1..len]
+                        .iter()
+                        .take(10)
+                        .any(|(k, _)| *k == SyntaxKind::OpenParen)
                 {
                     builder.start_node(SyntaxKind::FunctionDecl);
                     in_decl = true;
@@ -101,7 +110,10 @@ impl CCstDriver {
                     builder.finish_node();
                     in_decl = false;
                 }
-            } else if (kind == SyntaxKind::Semicolon || kind == SyntaxKind::Newline) && brace_depth == 0 && in_decl {
+            } else if (kind == SyntaxKind::Semicolon || kind == SyntaxKind::Newline)
+                && brace_depth == 0
+                && in_decl
+            {
                 builder.finish_node();
                 in_decl = false;
             }
@@ -161,9 +173,9 @@ impl CCstDriver {
                         symbols.push(sym);
                     } else if tokens[j].0 == SyntaxKind::DefineKw {
                         let mut name = String::new();
-                        for k in (j + 1)..len.min(j + 4) {
-                            if tokens[k].0 == SyntaxKind::Ident {
-                                name = tokens[k].1.to_string();
+                        for &(tk, tt) in &tokens[(j + 1)..len.min(j + 4)] {
+                            if tk == SyntaxKind::Ident {
+                                name = tt.to_string();
                                 break;
                             }
                         }
@@ -180,7 +192,10 @@ impl CCstDriver {
                         }
                     }
                 }
-            } else if kind == SyntaxKind::StructKw || kind == SyntaxKind::UnionKw || kind == SyntaxKind::EnumKw {
+            } else if kind == SyntaxKind::StructKw
+                || kind == SyntaxKind::UnionKw
+                || kind == SyntaxKind::EnumKw
+            {
                 let sym_kind = match kind {
                     SyntaxKind::StructKw => SystemsSymbolKind::Struct,
                     SyntaxKind::UnionKw => SystemsSymbolKind::Union,
@@ -189,9 +204,9 @@ impl CCstDriver {
                 };
 
                 let mut name = String::new();
-                for k in (i + 1)..len.min(i + 4) {
-                    if tokens[k].0 == SyntaxKind::Ident {
-                        name = tokens[k].1.to_string();
+                for &(tk, tt) in &tokens[(i + 1)..len.min(i + 4)] {
+                    if tk == SyntaxKind::Ident {
+                        name = tt.to_string();
                         break;
                     }
                 }
@@ -236,8 +251,13 @@ impl CCstDriver {
                     symbols.push(sym);
                 }
                 i = k;
-            } else if (kind == SyntaxKind::Ident || kind == SyntaxKind::ExternKw || kind == SyntaxKind::StaticKw)
-                && tokens[i + 1..len].iter().take(8).any(|(k, _)| *k == SyntaxKind::OpenParen)
+            } else if (kind == SyntaxKind::Ident
+                || kind == SyntaxKind::ExternKw
+                || kind == SyntaxKind::StaticKw)
+                && tokens[i + 1..len]
+                    .iter()
+                    .take(8)
+                    .any(|(k, _)| *k == SyntaxKind::OpenParen)
             {
                 let mut paren_idx = i;
                 while paren_idx < len && tokens[paren_idx].0 != SyntaxKind::OpenParen {
@@ -278,7 +298,8 @@ impl CCstDriver {
                             visibility,
                             format!("fn {}", fn_name),
                             TextRange::new(offset, offset + tok_len),
-                        ).with_ffi(!is_static);
+                        )
+                        .with_ffi(!is_static);
 
                         symbols.push(sym);
                     }
@@ -299,7 +320,10 @@ impl CCstDriver {
     }
 
     /// Extracts FFI exported and imported boundaries for C.
-    pub fn extract_ffi_boundaries(&self, source: &str) -> (Vec<ExportedSymbol>, Vec<ImportedSymbol>) {
+    pub fn extract_ffi_boundaries(
+        &self,
+        source: &str,
+    ) -> (Vec<ExportedSymbol>, Vec<ImportedSymbol>) {
         let tokens = tokenize(source);
         let mut exported = Vec::new();
         let mut imported = Vec::new();
@@ -312,8 +336,13 @@ impl CCstDriver {
             let (kind, text) = tokens[i];
             let tok_len = text.len() as u32;
 
-            if (kind == SyntaxKind::Ident || kind == SyntaxKind::ExternKw || kind == SyntaxKind::StaticKw)
-                && tokens[i + 1..len].iter().take(10).any(|(k, _)| *k == SyntaxKind::OpenParen)
+            if (kind == SyntaxKind::Ident
+                || kind == SyntaxKind::ExternKw
+                || kind == SyntaxKind::StaticKw)
+                && tokens[i + 1..len]
+                    .iter()
+                    .take(10)
+                    .any(|(k, _)| *k == SyntaxKind::OpenParen)
             {
                 let mut paren_idx = i;
                 while paren_idx < len && tokens[paren_idx].0 != SyntaxKind::OpenParen {
@@ -345,12 +374,16 @@ impl CCstDriver {
                             .any(|(k, _)| *k == SyntaxKind::StaticKw);
 
                         let mut ret_tokens = Vec::new();
-                        for k in i..paren_idx {
-                            if tokens[k].0 == SyntaxKind::Ident && tokens[k].1 == fn_name {
+                        for &(tk, tt) in &tokens[i..paren_idx] {
+                            if tk == SyntaxKind::Ident && tt == fn_name {
                                 break;
                             }
-                            if !tokens[k].0.is_trivia() && tokens[k].0 != SyntaxKind::ExternKw && tokens[k].0 != SyntaxKind::StaticKw && tokens[k].0 != SyntaxKind::InlineKw {
-                                ret_tokens.push(tokens[k].1);
+                            if !tk.is_trivia()
+                                && tk != SyntaxKind::ExternKw
+                                && tk != SyntaxKind::StaticKw
+                                && tk != SyntaxKind::InlineKw
+                            {
+                                ret_tokens.push(tt);
                             }
                         }
                         let return_type = FfiType::from_c(&ret_tokens.join(" "));

@@ -47,7 +47,13 @@ pub struct ViolationLocation {
 }
 
 impl ViolationLocation {
-    pub fn new(line: usize, column: usize, byte_offset: usize, span_len: usize, snippet: Option<String>) -> Self {
+    pub fn new(
+        line: usize,
+        column: usize,
+        byte_offset: usize,
+        span_len: usize,
+        snippet: Option<String>,
+    ) -> Self {
         Self {
             line,
             column,
@@ -58,7 +64,12 @@ impl ViolationLocation {
     }
 
     /// Computes 1-indexed line and column coordinates from a 0-indexed byte offset in source text.
-    pub fn from_offset(source: &str, byte_offset: usize, span_len: usize, snippet: Option<String>) -> Self {
+    pub fn from_offset(
+        source: &str,
+        byte_offset: usize,
+        span_len: usize,
+        snippet: Option<String>,
+    ) -> Self {
         let safe_offset = byte_offset.min(source.len());
         let prefix = &source[..safe_offset];
         let line = prefix.matches('\n').count() + 1;

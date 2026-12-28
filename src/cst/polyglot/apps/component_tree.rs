@@ -2,9 +2,9 @@
 
 #![forbid(unsafe_code)]
 
-use serde::{Deserialize, Serialize};
 use crate::cst::green::TextRange;
 use crate::types::Language;
+use serde::{Deserialize, Serialize};
 
 /// Layout role of a component in UI rendering.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -49,7 +49,12 @@ pub struct ComponentNode {
 }
 
 impl ComponentNode {
-    pub fn new(name: impl Into<String>, component_type: ComponentType, layout_role: LayoutRole, range: TextRange) -> Self {
+    pub fn new(
+        name: impl Into<String>,
+        component_type: ComponentType,
+        layout_role: LayoutRole,
+        range: TextRange,
+    ) -> Self {
         Self {
             name: name.into(),
             component_type,
@@ -79,8 +84,14 @@ impl ComponentTreeExtractor {
                 let mut stack: Vec<ComponentNode> = Vec::new();
                 for line in source.lines() {
                     let trimmed = line.trim();
-                    if trimmed.starts_with('<') && !trimmed.starts_with("</") && !trimmed.starts_with("<!--") {
-                        let tag_content = trimmed.trim_start_matches('<').trim_end_matches('>').trim_end_matches('/');
+                    if trimmed.starts_with('<')
+                        && !trimmed.starts_with("</")
+                        && !trimmed.starts_with("<!--")
+                    {
+                        let tag_content = trimmed
+                            .trim_start_matches('<')
+                            .trim_end_matches('>')
+                            .trim_end_matches('/');
                         let mut parts = tag_content.split_whitespace();
                         if let Some(tag_name) = parts.next() {
                             let role = match tag_name {
@@ -91,13 +102,19 @@ impl ComponentTreeExtractor {
                                 "p" | "span" | "h1" | "h2" => LayoutRole::Text,
                                 _ => LayoutRole::Custom,
                             };
-                            let ctype = if tag_name.chars().next().map(|c| c.is_uppercase()).unwrap_or(false) {
+                            let ctype = if tag_name
+                                .chars()
+                                .next()
+                                .map(|c| c.is_uppercase())
+                                .unwrap_or(false)
+                            {
                                 ComponentType::CustomComponent
                             } else {
                                 ComponentType::HostElement
                             };
 
-                            let mut node = ComponentNode::new(tag_name, ctype, role, TextRange::new(0, 0));
+                            let mut node =
+                                ComponentNode::new(tag_name, ctype, role, TextRange::new(0, 0));
                             for prop_part in parts {
                                 if let Some((k, v)) = prop_part.split_once('=') {
                                     node.props.push(ComponentProp {
@@ -138,12 +155,22 @@ impl ComponentTreeExtractor {
             }
             Language::Dart => {
                 // Parse Flutter Widget trees
-                let widgets = ["Scaffold", "AppBar", "Center", "Column", "Row", "Text", "ElevatedButton"];
+                let widgets = [
+                    "Scaffold",
+                    "AppBar",
+                    "Center",
+                    "Column",
+                    "Row",
+                    "Text",
+                    "ElevatedButton",
+                ];
                 let mut stack: Vec<ComponentNode> = Vec::new();
                 for line in source.lines() {
                     let trimmed = line.trim();
                     for &w in &widgets {
-                        if trimmed.contains(&format!("{}(", w)) || trimmed.contains(&format!("{} (", w)) {
+                        if trimmed.contains(&format!("{}(", w))
+                            || trimmed.contains(&format!("{} (", w))
+                        {
                             let role = match w {
                                 "Column" => LayoutRole::Column,
                                 "Row" => LayoutRole::Row,
@@ -152,7 +179,12 @@ impl ComponentTreeExtractor {
                                 "ElevatedButton" => LayoutRole::Button,
                                 _ => LayoutRole::Custom,
                             };
-                            let node = ComponentNode::new(w, ComponentType::Widget, role, TextRange::new(0, 0));
+                            let node = ComponentNode::new(
+                                w,
+                                ComponentType::Widget,
+                                role,
+                                TextRange::new(0, 0),
+                            );
                             if let Some(parent) = stack.last_mut() {
                                 parent.children.push(node);
                             } else {
@@ -186,7 +218,11 @@ impl ComponentTreeExtractor {
     }
 
     /// Finds all components matching given name.
-    pub fn find_by_name<'a>(&self, roots: &'a [ComponentNode], name: &str) -> Vec<&'a ComponentNode> {
+    pub fn find_by_name<'a>(
+        &self,
+        roots: &'a [ComponentNode],
+        name: &str,
+    ) -> Vec<&'a ComponentNode> {
         let mut matched = Vec::new();
         fn visit<'a>(node: &'a ComponentNode, name: &str, res: &mut Vec<&'a ComponentNode>) {
             if node.name == name {

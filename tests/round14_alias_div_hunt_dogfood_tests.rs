@@ -272,7 +272,8 @@ pub fn f(xs: &mut Vec<i32>, ys: &mut Vec<i32>) -> i32 {
     );
 
     // 2. Python tuple swap after guard
-    let py_swap = "def f(xs, ys):\n    if xs:\n        xs, ys = ys, xs\n        return xs[0]\n    return 0\n";
+    let py_swap =
+        "def f(xs, ys):\n    if xs:\n        xs, ys = ys, xs\n        return xs[0]\n    return 0\n";
     assert_eq!(
         AstGuard::verify(py_swap).violation,
         Some(ViolationKind::ArrayOutOfBounds)
@@ -311,7 +312,8 @@ pub fn f(s: &mut Holder, ys: Vec<i32>) -> i32 {
     );
 
     // 5. JS nested block shadowing
-    let js_nested_shadow = "function f(xs, ys) { if (xs.length > 0) { { let xs = ys; return xs[0]; } } return 0; }";
+    let js_nested_shadow =
+        "function f(xs, ys) { if (xs.length > 0) { { let xs = ys; return xs[0]; } } return 0; }";
     assert_eq!(
         AstGuard::verify(js_nested_shadow).violation,
         Some(ViolationKind::ArrayOutOfBounds)

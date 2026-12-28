@@ -99,10 +99,7 @@ impl FlutterUiCompiler {
 
         // Constructor
         if config.use_const_constructors {
-            out.push_str(&format!(
-                "  const {}({{super.key}});\n\n",
-                component_name
-            ));
+            out.push_str(&format!("  const {}({{super.key}});\n\n", component_name));
         } else {
             out.push_str(&format!(
                 "  {}({{Key? key}}) : super(key: key);\n\n",
@@ -136,7 +133,12 @@ impl FlutterUiCompiler {
             VisualRole::HeroCard => {
                 let inner_pad = "  ".repeat(indent_level + 1);
                 let child_expr = if !element.children.is_empty() {
-                    self.compile_container_children(&element.children, &element.layout, indent_level + 2, config)
+                    self.compile_container_children(
+                        &element.children,
+                        &element.layout,
+                        indent_level + 2,
+                        config,
+                    )
                 } else {
                     format!("{}const SizedBox.shrink()", "  ".repeat(indent_level + 2))
                 };
@@ -252,7 +254,12 @@ impl FlutterUiCompiler {
             _ => {
                 // Generic container or layout block
                 if !element.children.is_empty() {
-                    self.compile_container_children(&element.children, &element.layout, indent_level, config)
+                    self.compile_container_children(
+                        &element.children,
+                        &element.layout,
+                        indent_level,
+                        config,
+                    )
                 } else if let Some(ref lbl) = element.label {
                     let text_color = Self::hex_to_flutter_color(&element.tokens.text_color);
                     format!(

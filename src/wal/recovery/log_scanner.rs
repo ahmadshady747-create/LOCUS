@@ -64,14 +64,16 @@ impl WalLogScanner {
                     result.total_valid_frames += 1;
                     frame_seq += 1;
 
-                    let tx_entry = tx_map.entry(frame.header.tx_id).or_insert_with(|| ScannedTx {
-                        tx_id: frame.header.tx_id,
-                        mutations: Vec::new(),
-                        has_begin: false,
-                        has_commit: false,
-                        has_abort: false,
-                        first_seen_seq: frame_seq,
-                    });
+                    let tx_entry = tx_map
+                        .entry(frame.header.tx_id)
+                        .or_insert_with(|| ScannedTx {
+                            tx_id: frame.header.tx_id,
+                            mutations: Vec::new(),
+                            has_begin: false,
+                            has_commit: false,
+                            has_abort: false,
+                            first_seen_seq: frame_seq,
+                        });
 
                     match frame.header.frame_type {
                         WalFrameType::BeginTx => {

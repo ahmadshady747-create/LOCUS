@@ -79,7 +79,10 @@ fn test_sanitizer_proof_chain_dompurify() {
     assert!(r.is_sanitized);
     assert_eq!(r.violation_risk, RiskScore::Low);
 
-    let cert = r.certificate.as_ref().expect("Expected TaintAuditCertificate");
+    let cert = r
+        .certificate
+        .as_ref()
+        .expect("Expected TaintAuditCertificate");
     assert_eq!(cert.sanitizer_name, "DOMPurify.sanitize");
     assert_eq!(cert.sanitizer_rule, SanitizerRule::HtmlSanitization);
     assert_eq!(cert.source_variable, "raw_input");
@@ -102,7 +105,10 @@ fn test_sanitizer_proof_chain_sql() {
     assert!(r.is_sanitized);
     assert_eq!(r.violation_risk, RiskScore::Low);
 
-    let cert = r.certificate.as_ref().expect("Expected TaintAuditCertificate");
+    let cert = r
+        .certificate
+        .as_ref()
+        .expect("Expected TaintAuditCertificate");
     assert_eq!(cert.sanitizer_rule, SanitizerRule::SqlParamBinding);
 }
 
@@ -121,7 +127,10 @@ fn test_sanitizer_proof_chain_url_encoding() {
     let r = &reports[0];
     assert!(r.is_sanitized);
 
-    let cert = r.certificate.as_ref().expect("Expected TaintAuditCertificate");
+    let cert = r
+        .certificate
+        .as_ref()
+        .expect("Expected TaintAuditCertificate");
     assert_eq!(cert.sanitizer_rule, SanitizerRule::UrlEncoding);
 }
 
@@ -154,11 +163,7 @@ fn test_transaction_blocks_unsanitized_taint_flow() {
     }
     "#;
 
-    let _ = tx.stage_file(
-        "src/vulnerable.ts",
-        unsanitized_code,
-        Language::TypeScript,
-    );
+    let _ = tx.stage_file("src/vulnerable.ts", unsanitized_code, Language::TypeScript);
     let (passed, violations) = tx.dry_run_verify();
     assert!(!passed);
     assert!(violations
@@ -172,6 +177,25 @@ fn test_transaction_blocks_unsanitized_taint_flow() {
 
 #[test]
 fn test_transaction_accepts_sanitized_taint_flow() {
+    struct TempDirGuard(std::path::PathBuf);
+    impl Drop for TempDirGuard {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let tmp_dir = std::path::PathBuf::from(format!(
+        "target/test_tmp/locus_taint_safe_{}_{}",
+        std::process::id(),
+        nanos
+    ));
+    let _guard = TempDirGuard(tmp_dir.clone());
+    let safe_path = tmp_dir.join("safe.ts").to_string_lossy().to_string();
+
     let mut tx = WorkspaceTransaction::begin();
     let sanitized_code = r#"
     export function renderContent(req, res) {
@@ -181,7 +205,8 @@ fn test_transaction_accepts_sanitized_taint_flow() {
     }
     "#;
 
-    let _ = tx.stage_file("src/safe.ts", sanitized_code, Language::TypeScript);
+    tx.stage_file(&safe_path, sanitized_code, Language::TypeScript)
+        .expect("staging sanitized file must succeed");
     let (passed, violations) = tx.dry_run_verify();
     assert!(passed, "Violations found: {:?}", violations);
 

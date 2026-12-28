@@ -95,19 +95,20 @@ impl ArchitecturalTasteEngine {
     }
 
     /// Ranks a collection of candidate architectural choices and designates the highest scoring as recommended.
-    pub fn rank_and_designate_recommendation(
-        &self,
-        choices: &mut [ArchitecturalChoice],
-    ) {
+    pub fn rank_and_designate_recommendation(&self, choices: &mut [ArchitecturalChoice]) {
         if choices.is_empty() {
             return;
         }
 
         // Recalculate taste scores to guarantee consistency
         for choice in choices.iter_mut() {
-            let is_localized = !choice.blast_radius_impact.to_lowercase().contains("breaking")
+            let is_localized = !choice
+                .blast_radius_impact
+                .to_lowercase()
+                .contains("breaking")
                 && !choice.blast_radius_impact.to_lowercase().contains("global");
-            choice.taste_score = self.evaluate_taste(choice.pattern, &choice.tradeoffs, is_localized);
+            choice.taste_score =
+                self.evaluate_taste(choice.pattern, &choice.tradeoffs, is_localized);
         }
 
         // Sort descending by taste score
@@ -124,11 +125,17 @@ impl ArchitecturalTasteEngine {
                 choice.is_recommended = true;
                 if !choice.title.starts_with("(Recommended") {
                     let pattern_tag = match choice.pattern {
-                        ArchitecturalPattern::CleanArchitecture => "(Recommended - Clean Architecture)",
-                        ArchitecturalPattern::Hexagonal => "(Recommended - Hexagonal / Ports & Adapters)",
+                        ArchitecturalPattern::CleanArchitecture => {
+                            "(Recommended - Clean Architecture)"
+                        }
+                        ArchitecturalPattern::Hexagonal => {
+                            "(Recommended - Hexagonal / Ports & Adapters)"
+                        }
                         ArchitecturalPattern::DataOriented => "(Recommended - Zero-GC DOD)",
                         ArchitecturalPattern::ActorMesh => "(Recommended - Actor Mesh)",
-                        ArchitecturalPattern::FunctionalPipeline => "(Recommended - Functional Pipeline)",
+                        ArchitecturalPattern::FunctionalPipeline => {
+                            "(Recommended - Functional Pipeline)"
+                        }
                         ArchitecturalPattern::MicroKernel => "(Recommended - Microkernel)",
                     };
                     choice.title = format!("{} {}", pattern_tag, choice.title);

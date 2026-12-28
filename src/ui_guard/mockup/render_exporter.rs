@@ -14,7 +14,8 @@ pub struct MockupRenderExporter;
 impl MockupRenderExporter {
     /// Exports the visual mockup card as a formatted JSON-Schema payload.
     pub fn to_json_schema(card: &VisualMockupCard) -> Result<String, MockupError> {
-        serde_json::to_string_pretty(card).map_err(|e| MockupError::SerializationError(e.to_string()))
+        serde_json::to_string_pretty(card)
+            .map_err(|e| MockupError::SerializationError(e.to_string()))
     }
 
     /// Renders the visual mockup card as an eye-catching Terminal ASCII Art preview card.
@@ -24,9 +25,7 @@ impl MockupRenderExporter {
 
         // Header Top Frame
         out.push_str("┌────────────────────────────────────────────────────────────────┐\n");
-        out.push_str(&format!(
-            "│  LOCUS v2.0 VISUAL PRE-GEN MOCKUP HUD                          │\n"
-        ));
+        out.push_str("│  LOCUS v2.0 VISUAL PRE-GEN MOCKUP HUD                          │\n");
         out.push_str("├────────────────────────────────────────────────────────────────┤\n");
 
         // Card Metadata
@@ -51,7 +50,12 @@ impl MockupRenderExporter {
         out
     }
 
-    fn render_element_ascii(elem: &VisualElement, out: &mut String, indent_level: usize, max_w: usize) {
+    fn render_element_ascii(
+        elem: &VisualElement,
+        out: &mut String,
+        indent_level: usize,
+        max_w: usize,
+    ) {
         let pad = "  ".repeat(indent_level);
         let content_w = max_w.saturating_sub(6 + indent_level * 2);
 
@@ -67,7 +71,10 @@ impl MockupRenderExporter {
                 out.push_str(&format!("│  {}{:<w$}│\n", pad, text, w = content_w));
             }
             VisualRole::HeroCard => {
-                let text = format!("📦 [Container: {}] (Direction: {:?})", label, elem.layout.direction);
+                let text = format!(
+                    "📦 [Container: {}] (Direction: {:?})",
+                    label, elem.layout.direction
+                );
                 out.push_str(&format!("│  {}{:<w$}│\n", pad, text, w = content_w));
             }
             VisualRole::FormInput => {

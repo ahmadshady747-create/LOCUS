@@ -91,7 +91,10 @@ impl SubtreeConflictPartitioner {
         for (lvl_idx, level) in dag.execution_levels.iter().enumerate() {
             let mut claimed_files = HashSet::new();
             for &task_id in level {
-                let task = dag.nodes.get(&task_id).ok_or(DagError::TaskNotFound(task_id))?;
+                let task = dag
+                    .nodes
+                    .get(&task_id)
+                    .ok_or(DagError::TaskNotFound(task_id))?;
                 for file in &task.target_files {
                     if !claimed_files.insert(file) {
                         return Err(DagError::ConflictDetected(format!(

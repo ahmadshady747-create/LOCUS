@@ -133,7 +133,11 @@ fn test_rule_28_cors_wildcard_credentials() {
 
 #[test]
 fn test_rule_29_hardcoded_key_entropy() {
-    let code = concat!("const apiKey = \"", "sk_", "live_1234567890abcdef1234567890abcdef\";");
+    let code = concat!(
+        "const apiKey = \"",
+        "sk_",
+        "live_1234567890abcdef1234567890abcdef\";"
+    );
     let rep = AstGuard::verify(code);
     assert!(!rep.passed);
     assert_eq!(rep.violation, Some(ViolationKind::HardcodedKeyEntropy));
@@ -151,7 +155,10 @@ fn test_rule_30_unchecked_arithmetic_overflow() {
     "#;
     let rep = AstGuard::verify(code);
     assert!(!rep.passed);
-    assert_eq!(rep.violation, Some(ViolationKind::UncheckedArithmeticOverflow));
+    assert_eq!(
+        rep.violation,
+        Some(ViolationKind::UncheckedArithmeticOverflow)
+    );
 }
 
 #[test]

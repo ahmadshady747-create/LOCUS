@@ -56,9 +56,15 @@ impl ShadowBufferManager {
     }
 
     /// Stages a mutation within the agent's private shadow buffer.
-    pub fn stage_mutation(&self, buffer_id: BufferId, mutation: StagedMutation) -> Result<(), OccError> {
+    pub fn stage_mutation(
+        &self,
+        buffer_id: BufferId,
+        mutation: StagedMutation,
+    ) -> Result<(), OccError> {
         let mut map = self.buffers.write();
-        let buffer = map.get_mut(&buffer_id).ok_or(OccError::BufferNotFound(buffer_id))?;
+        let buffer = map
+            .get_mut(&buffer_id)
+            .ok_or(OccError::BufferNotFound(buffer_id))?;
         buffer.stage(mutation);
         Ok(())
     }
@@ -66,7 +72,9 @@ impl ShadowBufferManager {
     /// Records an AST subtree read dependency into the agent's shadow buffer read_set.
     pub fn record_read(&self, buffer_id: BufferId, span: SubtreeSpan) -> Result<(), OccError> {
         let mut map = self.buffers.write();
-        let buffer = map.get_mut(&buffer_id).ok_or(OccError::BufferNotFound(buffer_id))?;
+        let buffer = map
+            .get_mut(&buffer_id)
+            .ok_or(OccError::BufferNotFound(buffer_id))?;
         buffer.record_read(span);
         Ok(())
     }
@@ -104,7 +112,7 @@ impl ShadowBufferManager {
             .filter(|m| m.target_span.file_path == file_path)
             .collect();
 
-        file_mutations.sort_by(|a, b| b.target_span.byte_range.0.cmp(&a.target_span.byte_range.0));
+        file_mutations.sort_by_key(|a| std::cmp::Reverse(a.target_span.byte_range.0));
 
         for m in file_mutations {
             if let Some(replacement) = &m.replacement_source {

@@ -51,7 +51,7 @@ impl WalReplayEngine {
 
                     for (file_path, mut file_mutations) in by_file {
                         affected_files_set.insert(file_path.to_string());
-                        file_mutations.sort_by(|a, b| b.byte_range.0.cmp(&a.byte_range.0));
+                        file_mutations.sort_by_key(|a| std::cmp::Reverse(a.byte_range.0));
 
                         let content = workspace_state.entry(file_path.to_string()).or_default();
 

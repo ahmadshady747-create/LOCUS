@@ -198,7 +198,10 @@ impl IpcFrameCodec {
     /// Encodes an `IpcResponse` into a framed binary byte vector.
     pub fn encode_response(resp: &IpcResponse) -> Vec<u8> {
         let (ft, payload) = match resp {
-            IpcResponse::Pong { nonce, timestamp_ns } => (
+            IpcResponse::Pong {
+                nonce,
+                timestamp_ns,
+            } => (
                 FrameType::RespPong,
                 serde_json::to_vec(&(nonce, timestamp_ns)).unwrap_or_default(),
             ),
@@ -275,7 +278,7 @@ impl IpcFrameCodec {
             });
         }
 
-        if &bytes[0..8] != Self::MAGIC {
+        if bytes[0..8] != Self::MAGIC {
             return Err(IpcProtocolError::InvalidMagic);
         }
 
@@ -285,8 +288,8 @@ impl IpcFrameCodec {
         }
 
         let type_val = u16::from_be_bytes([bytes[10], bytes[11]]);
-        let frame_type = FrameType::from_u16(type_val)
-            .ok_or(IpcProtocolError::UnknownFrameType(type_val))?;
+        let frame_type =
+            FrameType::from_u16(type_val).ok_or(IpcProtocolError::UnknownFrameType(type_val))?;
 
         let payload_len = u32::from_be_bytes([bytes[12], bytes[13], bytes[14], bytes[15]]) as usize;
         let expected_checksum = u32::from_be_bytes([bytes[16], bytes[17], bytes[18], bytes[19]]);

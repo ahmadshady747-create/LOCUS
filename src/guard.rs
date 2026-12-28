@@ -14,7 +14,10 @@ pub use fact_stack::{FactStack, ScopeFact};
 pub use interval::{Interval, IntervalDomain};
 pub use invariants_extended::InvariantsExtended;
 pub use loop_bounds::{LoopBoundTracker, LoopInvariant};
-pub use rule_runner::{DiffGateReport, GateFinding, GatePolicy, GateProfile, GateReport, RuleMask, RuleRunner, RuleSeverity};
+pub use rule_runner::{
+    DiffGateReport, GateFinding, GatePolicy, GateProfile, GateReport, RuleMask, RuleRunner,
+    RuleSeverity,
+};
 
 use std::sync::LazyLock;
 use std::time::Instant;
@@ -93,7 +96,8 @@ static RE_RAW_PTR_VAR: LazyLock<Regex> = LazyLock::new(|| {
 
 /// Matches `.add(`, `.sub(`, `.wrapping_add(`, `.wrapping_sub(` on an identifier (checked only when receiver is a raw pointer).
 static RE_RAW_PTR_ARITH_CALL: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r#"\b([a-zA-Z_][a-zA-Z0-9_]*)\s*\.\s*(?:add|sub|wrapping_add|wrapping_sub)\s*\("#).unwrap()
+    Regex::new(r#"\b([a-zA-Z_][a-zA-Z0-9_]*)\s*\.\s*(?:add|sub|wrapping_add|wrapping_sub)\s*\("#)
+        .unwrap()
 });
 
 /// Known standard HTML element names for JSX tag filtering.
@@ -889,7 +893,11 @@ impl AstGuard {
             }
             // 4. Rust char literal (`'c'`, `'\''`, `'\x41'`, `'\u{...}'`) so `'"'` does not open a string
             if is_rust && bytes[i] == b'\'' {
-                if i + 2 < len && bytes[i + 1] != b'\\' && bytes[i + 1] != b'\'' && bytes[i + 2] == b'\'' {
+                if i + 2 < len
+                    && bytes[i + 1] != b'\\'
+                    && bytes[i + 1] != b'\''
+                    && bytes[i + 2] == b'\''
+                {
                     i += 3;
                     continue;
                 }
@@ -916,7 +924,8 @@ impl AstGuard {
                 && (i == 0
                     || !(bytes[i - 1].is_ascii_alphanumeric() || bytes[i - 1] == b'_')
                     || (bytes[i - 1] == b'b'
-                        && (i == 1 || !(bytes[i - 2].is_ascii_alphanumeric() || bytes[i - 2] == b'_'))));
+                        && (i == 1
+                            || !(bytes[i - 2].is_ascii_alphanumeric() || bytes[i - 2] == b'_'))));
             if is_raw_start {
                 let mut j = i + 1;
                 let mut hashes = 0usize;
@@ -929,11 +938,12 @@ impl AstGuard {
                     let mut k = content_start;
                     let mut closed_end: Option<usize> = None;
                     while k < len {
-                        if bytes[k] == b'"' && k + 1 + hashes <= len {
-                            if bytes[k + 1..k + 1 + hashes].iter().all(|&b| b == b'#') {
-                                closed_end = Some(k + 1 + hashes);
-                                break;
-                            }
+                        if bytes[k] == b'"'
+                            && k + 1 + hashes <= len
+                            && bytes[k + 1..k + 1 + hashes].iter().all(|&b| b == b'#')
+                        {
+                            closed_end = Some(k + 1 + hashes);
+                            break;
                         }
                         k += 1;
                     }
@@ -1059,11 +1069,19 @@ impl AstGuard {
                             i += 4;
                             continue;
                         }
-                        if i + 2 < len && bytes[i + 2] == b'x' && i + 5 < len && bytes[i + 5] == b'\'' {
+                        if i + 2 < len
+                            && bytes[i + 2] == b'x'
+                            && i + 5 < len
+                            && bytes[i + 5] == b'\''
+                        {
                             i += 6;
                             continue;
                         }
-                        if i + 2 < len && bytes[i + 2] == b'u' && i + 3 < len && bytes[i + 3] == b'{' {
+                        if i + 2 < len
+                            && bytes[i + 2] == b'u'
+                            && i + 3 < len
+                            && bytes[i + 3] == b'{'
+                        {
                             if let Some(close_rel) = line_prefix[i + 4..].find("}'") {
                                 i = i + 4 + close_rel + 2;
                                 continue;
@@ -1105,23 +1123,15 @@ impl AstGuard {
         if let Some((left, right)) = rhs.split_once('-') {
             let l = left.trim();
             let r = right.trim();
-            if !l.is_empty()
-                && l == r
-                && l.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
-            {
+            if !l.is_empty() && l == r && l.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
                 return true;
             }
         }
         // Symbolic multiplication by literal zero: `a * 0` or `0 * a`
-        if rhs.contains('*') {
-            if rhs
+        rhs.contains('*')
+            && rhs
                 .split('*')
                 .any(|factor| Self::is_literal_zero_token(factor.trim()))
-            {
-                return true;
-            }
-        }
-        false
     }
 
     fn is_literal_zero_token(token: &str) -> bool {
@@ -1201,8 +1211,8 @@ impl AstGuard {
                     continue;
                 }
             }
-            let before_trim = between[..abs].trim_end_matches(|c: char| c == ' ' || c == '\t');
-            let after_raw = between[end..].trim_start_matches(|c: char| c == ' ' || c == '\t');
+            let before_trim = between[..abs].trim_end_matches([' ', '\t']);
+            let after_raw = between[end..].trim_start_matches([' ', '\t']);
             // Prefix/postfix increment or decrement (`++d`, `--d`, `d++`, `d--`)
             if before_trim.ends_with("++")
                 || before_trim.ends_with("--")
@@ -1212,9 +1222,9 @@ impl AstGuard {
                 return true;
             }
             // Python walrus operator (`(d := y)`)
-            if after_raw.starts_with(":=") {
-                let rhs = after_raw[2..]
-                    .split(|c: char| c == ')' || c == ';' || c == '\n' || c == ':')
+            if let Some(after_walrus) = after_raw.strip_prefix(":=") {
+                let rhs = after_walrus
+                    .split([')', ';', '\n', ':'])
                     .next()
                     .unwrap_or("")
                     .trim();
@@ -1255,7 +1265,10 @@ impl AstGuard {
             if is_decl && after.starts_with(':') && !after.starts_with("::") {
                 if let Some(eq_idx) = after.find('=') {
                     let type_part = &after[1..eq_idx];
-                    if !type_part.contains(';') && !type_part.contains('\n') && !type_part.contains('{') {
+                    if !type_part.contains(';')
+                        && !type_part.contains('\n')
+                        && !type_part.contains('{')
+                    {
                         after = &after[eq_idx..];
                     } else {
                         continue;
@@ -1266,7 +1279,7 @@ impl AstGuard {
             }
             if after.starts_with('=') && !after.starts_with("==") && !after.starts_with("=>") {
                 let rhs = after[1..]
-                    .split(|c: char| c == ';' || c == '\n' || c == '}')
+                    .split([';', '\n', '}'])
                     .next()
                     .unwrap_or("")
                     .trim();
@@ -1295,7 +1308,10 @@ impl AstGuard {
                     continue;
                 }
                 let before = &source[..m.start()];
-                if before.lines().any(|l| l.trim_start().starts_with("#[test]")) {
+                if before
+                    .lines()
+                    .any(|l| l.trim_start().starts_with("#[test]"))
+                {
                     continue;
                 }
                 let last_nl = before.rfind('\n').map(|p| p + 1).unwrap_or(0);
@@ -1339,7 +1355,10 @@ impl AstGuard {
             let divisor = if raw_divisor.contains('.')
                 && source[div_m.end()..].trim_start().starts_with('(')
             {
-                raw_divisor.rsplit_once('.').map(|(r, _)| r).unwrap_or(raw_divisor)
+                raw_divisor
+                    .rsplit_once('.')
+                    .map(|(r, _)| r)
+                    .unwrap_or(raw_divisor)
             } else {
                 raw_divisor
             };
@@ -1356,7 +1375,10 @@ impl AstGuard {
                 continue;
             }
             // Skip test-annotated items (attribute-only, immune to comment smuggling)
-            if before.lines().any(|l| l.trim_start().starts_with("#[test]")) {
+            if before
+                .lines()
+                .any(|l| l.trim_start().starts_with("#[test]"))
+            {
                 continue;
             }
             let line = &before[last_nl..];
@@ -1462,7 +1484,7 @@ impl AstGuard {
             let has_max_pos_clamp = {
                 let mut clamp_ok = false;
                 let mut offset_in_fn = 0usize;
-                for l in fn_ctx.split_inclusive(|c: char| c == '\n' || c == ';' || c == '{' || c == '}') {
+                for l in fn_ctx.split_inclusive(['\n', ';', '{', '}']) {
                     let line_end_abs = fn_ctx_start + offset_in_fn + l.len();
                     offset_in_fn += l.len();
                     let t = l.trim();
@@ -1477,12 +1499,13 @@ impl AstGuard {
                             || t.contains(".max(1usize)")
                             || t.contains(".max(1u")
                             || IntervalDomain::is_provably_non_zero(divisor, t))
+                        && line_end_abs <= m.start()
+                        && !Self::is_var_reassigned_or_shadowed(
+                            &source[line_end_abs..m.start()],
+                            divisor,
+                        )
                     {
-                        if line_end_abs <= m.start()
-                            && !Self::is_var_reassigned_or_shadowed(&source[line_end_abs..m.start()], divisor)
-                        {
-                            clamp_ok = true;
-                        }
+                        clamp_ok = true;
                     }
                 }
                 clamp_ok
@@ -1581,22 +1604,27 @@ impl AstGuard {
                     || fn_ctx.contains(&format!("{}[:]=[]", coll));
                 (guarded_empty_branch || guarded_nonempty) && !mutated
             };
-            let has_inline_nonempty_len = (raw_divisor.ends_with(".len") && is_coll_guarded_nonempty(divisor))
+            let has_inline_nonempty_len = (raw_divisor.ends_with(".len")
+                && is_coll_guarded_nonempty(divisor))
                 || raw_divisor
                     .strip_suffix(".length")
-                    .is_some_and(|c| is_coll_guarded_nonempty(c))
-                || py_len_coll.is_some_and(|c| is_coll_guarded_nonempty(c));
-            let has_aliased_nonempty_len = fn_ctx.lines().rev().find_map(|l| {
-                let t = l.trim();
-                let rhs = t
-                    .strip_prefix(&format!("let {} =", divisor))
-                    .or_else(|| t.strip_prefix(&format!("let mut {} =", divisor)))
-                    .or_else(|| t.strip_prefix(&format!("const {} =", divisor)))?;
-                let rhs = rhs.trim().trim_end_matches(';').trim();
-                let before_as = rhs.split(" as ").next().unwrap_or(rhs).trim();
-                let coll = before_as.strip_suffix(".len()")?.trim();
-                Some(is_coll_guarded_nonempty(coll))
-            }).unwrap_or(false);
+                    .is_some_and(is_coll_guarded_nonempty)
+                || py_len_coll.is_some_and(is_coll_guarded_nonempty);
+            let has_aliased_nonempty_len = fn_ctx
+                .lines()
+                .rev()
+                .find_map(|l| {
+                    let t = l.trim();
+                    let rhs = t
+                        .strip_prefix(&format!("let {} =", divisor))
+                        .or_else(|| t.strip_prefix(&format!("let mut {} =", divisor)))
+                        .or_else(|| t.strip_prefix(&format!("const {} =", divisor)))?;
+                    let rhs = rhs.trim().trim_end_matches(';').trim();
+                    let before_as = rhs.split(" as ").next().unwrap_or(rhs).trim();
+                    let coll = before_as.strip_suffix(".len()")?.trim();
+                    Some(is_coll_guarded_nonempty(coll))
+                })
+                .unwrap_or(false);
             if has_inline_nonempty_len || has_aliased_nonempty_len {
                 continue;
             }
@@ -1681,7 +1709,10 @@ impl AstGuard {
                 continue;
             }
             // Skip test-annotated items (attribute-only)
-            if before.lines().any(|l| l.trim_start().starts_with("#[test]")) {
+            if before
+                .lines()
+                .any(|l| l.trim_start().starts_with("#[test]"))
+            {
                 continue;
             }
             let last_newline = before.rfind('\n').unwrap_or(0);
@@ -1756,7 +1787,10 @@ impl AstGuard {
                         continue;
                     }
                     let before = &source[..abs];
-                    if before.lines().any(|l| l.trim_start().starts_with("#[test]")) {
+                    if before
+                        .lines()
+                        .any(|l| l.trim_start().starts_with("#[test]"))
+                    {
                         continue;
                     }
                     let last_nl = before.rfind('\n').map(|p| p + 1).unwrap_or(0);
@@ -1946,7 +1980,10 @@ impl AstGuard {
             if Self::is_inside_raw_string(code, m.start()) {
                 continue;
             }
-            if before.lines().any(|l| l.trim_start().starts_with("#[test]")) {
+            if before
+                .lines()
+                .any(|l| l.trim_start().starts_with("#[test]"))
+            {
                 continue;
             }
             let last_nl = before.rfind('\n').map(|p| p + 1).unwrap_or(0);
@@ -1990,7 +2027,10 @@ impl AstGuard {
                     if Self::is_inside_raw_string(code, m.start()) {
                         continue;
                     }
-                    if before.lines().any(|l| l.trim_start().starts_with("#[test]")) {
+                    if before
+                        .lines()
+                        .any(|l| l.trim_start().starts_with("#[test]"))
+                    {
                         continue;
                     }
                     let last_nl = before.rfind('\n').map(|p| p + 1).unwrap_or(0);
@@ -2333,14 +2373,22 @@ async fn update(state: &Mutex<u32>) {
     fn test_math_max_division_passes() {
         let code = "const ratio = x / Math.max(1, count);";
         let rep = AstGuard::verify(code);
-        assert!(rep.passed, "Expected x / Math.max(1, count) to PASS, got: {:?}", rep.violation);
+        assert!(
+            rep.passed,
+            "Expected x / Math.max(1, count) to PASS, got: {:?}",
+            rep.violation
+        );
     }
 
     #[test]
     fn test_canonical_loop_array_indexing_passes() {
         let code = "for (let i = 0; i < arr.length; i++) arr[i] = i * 2;";
         let rep = AstGuard::verify(code);
-        assert!(rep.passed, "Expected canonical for loop to PASS, got: {:?}", rep.violation);
+        assert!(
+            rep.passed,
+            "Expected canonical for loop to PASS, got: {:?}",
+            rep.violation
+        );
     }
 
     #[test]
@@ -2352,7 +2400,11 @@ async fn update(state: &Mutex<u32>) {
         }
         "#;
         let rep = AstGuard::verify(code);
-        assert!(rep.passed, "Expected guarded nullable to PASS, got: {:?}", rep.violation);
+        assert!(
+            rep.passed,
+            "Expected guarded nullable to PASS, got: {:?}",
+            rep.violation
+        );
     }
 
     #[test]
@@ -2376,9 +2428,15 @@ async fn update(state: &Mutex<u32>) {
         let mut lines = Vec::new();
         lines.push("function processBatch(arr: number[], count: number) {".to_string());
         for i in 0..100 {
-            lines.push(format!("    for (let i{} = 0; i{} < arr.length; i{}++) {{", i, i, i));
+            lines.push(format!(
+                "    for (let i{} = 0; i{} < arr.length; i{}++) {{",
+                i, i, i
+            ));
             lines.push(format!("        arr[i{}] = i{} * 2;", i, i));
-            lines.push(format!("        const div{} = i{} / Math.max(1, count);", i, i));
+            lines.push(format!(
+                "        const div{} = i{} / Math.max(1, count);",
+                i, i
+            ));
             for k in 0..16 {
                 lines.push(format!("        const val_{}_{} = div{} * 1.5;", i, k, i));
             }
@@ -2405,8 +2463,16 @@ async fn update(state: &Mutex<u32>) {
         // value while still asserting fast verification of a 2000-line
         // file; the original 0.5ms figure was aspirational, not measured.
         #[cfg(not(debug_assertions))]
-        assert!(elapsed_ms < 25.0, "Latency {}ms exceeded 25ms release budget", elapsed_ms);
+        assert!(
+            elapsed_ms < 25.0,
+            "Latency {}ms exceeded 25ms release budget",
+            elapsed_ms
+        );
         #[cfg(debug_assertions)]
-        assert!(elapsed_ms < 2500.0, "Latency {}ms exceeded 2500ms debug budget", elapsed_ms);
+        assert!(
+            elapsed_ms < 2500.0,
+            "Latency {}ms exceeded 2500ms debug budget",
+            elapsed_ms
+        );
     }
 }

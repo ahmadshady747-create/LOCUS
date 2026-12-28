@@ -40,16 +40,22 @@ impl TsxLayoutSolver {
         for (idx, line) in lines.iter().enumerate() {
             let trimmed = line.trim();
 
-            if (trimmed.contains(".map(") || trimmed.contains(".map (")) && !trimmed.starts_with("//") {
+            if (trimmed.contains(".map(") || trimmed.contains(".map ("))
+                && !trimmed.starts_with("//")
+            {
                 // Scan the next 6 lines for the opening JSX element
                 let end_look = (idx + 8).min(len);
                 let mut found_jsx = false;
                 let mut has_key = false;
                 let mut jsx_line_idx = idx;
 
-                for check_idx in idx..end_look {
-                    let l = lines[check_idx].trim();
-                    if l.contains('<') && !l.starts_with("</") && !l.starts_with("/*") && !l.starts_with("//") {
+                for (check_idx, line) in lines.iter().enumerate().take(end_look).skip(idx) {
+                    let l = line.trim();
+                    if l.contains('<')
+                        && !l.starts_with("</")
+                        && !l.starts_with("/*")
+                        && !l.starts_with("//")
+                    {
                         found_jsx = true;
                         jsx_line_idx = check_idx;
                     }
@@ -76,7 +82,11 @@ impl TsxLayoutSolver {
     }
 
     /// Detects state setters (e.g. `setCount(...)`, `dispatch(...)`) invoked directly in component body outside of hooks/callbacks.
-    fn check_build_phase_state_mutations(&self, source: &str, violations: &mut Vec<LayoutViolation>) {
+    fn check_build_phase_state_mutations(
+        &self,
+        source: &str,
+        violations: &mut Vec<LayoutViolation>,
+    ) {
         let tokens = tokenize(source);
         let len = tokens.len();
 
@@ -110,7 +120,12 @@ impl TsxLayoutSolver {
                 }
                 if k < len && tokens[k].0 == SyntaxKind::Ident {
                     let name = tokens[k].1;
-                    if name.chars().next().map(|c| c.is_uppercase()).unwrap_or(false) {
+                    if name
+                        .chars()
+                        .next()
+                        .map(|c| c.is_uppercase())
+                        .unwrap_or(false)
+                    {
                         in_component = true;
                         brace_depth = 0;
                     }
@@ -149,22 +164,24 @@ impl TsxLayoutSolver {
                         while next_idx < len && tokens[next_idx].0.is_trivia() {
                             next_idx += 1;
                         }
-                        if next_idx < len && tokens[next_idx].0 == SyntaxKind::OpenParen {
-                            if !in_effect_or_callback && brace_depth == 1 {
-                                violations.push(LayoutViolation {
-                                    kind: LayoutViolationKind::BuildPhaseStateMutation,
-                                    element_id: text.to_string(),
-                                    line_offset,
-                                    description: format!(
-                                        "Direct state mutation '{}()' in React functional component body triggers infinite re-render loops during render phase.",
-                                        text
-                                    ),
-                                    suggested_patch: format!(
-                                        "Wrap '{}()' in a 'useEffect(() => {{ ... }}, [])' hook or invoke inside an event handler callback.",
-                                        text
-                                    ),
-                                });
-                            }
+                        if next_idx < len
+                            && tokens[next_idx].0 == SyntaxKind::OpenParen
+                            && !in_effect_or_callback
+                            && brace_depth == 1
+                        {
+                            violations.push(LayoutViolation {
+                                kind: LayoutViolationKind::BuildPhaseStateMutation,
+                                element_id: text.to_string(),
+                                line_offset,
+                                description: format!(
+                                    "Direct state mutation '{}()' in React functional component body triggers infinite re-render loops during render phase.",
+                                    text
+                                ),
+                                suggested_patch: format!(
+                                    "Wrap '{}()' in a 'useEffect(() => {{ ... }}, [])' hook or invoke inside an event handler callback.",
+                                    text
+                                ),
+                            });
                         }
                     }
                 }
@@ -183,7 +200,10 @@ impl TsxLayoutSolver {
 
             if trimmed.contains("flex-col") && trimmed.contains("overflow-hidden") {
                 // If contains scrollable child or flex-1 without min-h-0 in subsequent lines
-                if trimmed.contains("flex-1") && !trimmed.contains("min-h-0") && !trimmed.contains("overflow-y-auto") {
+                if trimmed.contains("flex-1")
+                    && !trimmed.contains("min-h-0")
+                    && !trimmed.contains("overflow-y-auto")
+                {
                     violations.push(LayoutViolation {
                         kind: LayoutViolationKind::UnboundedFlexHeight,
                         element_id: "TailwindFlexCol".to_string(),
@@ -200,7 +220,11 @@ impl TsxLayoutSolver {
     fn check_negative_dimensions(&self, source: &str, violations: &mut Vec<LayoutViolation>) {
         for (idx, line) in source.lines().enumerate() {
             let trimmed = line.trim();
-            if (trimmed.contains("height: -") || trimmed.contains("width: -") || trimmed.contains("height: \"-")) && !trimmed.starts_with("//") {
+            if (trimmed.contains("height: -")
+                || trimmed.contains("width: -")
+                || trimmed.contains("height: \"-"))
+                && !trimmed.starts_with("//")
+            {
                 violations.push(LayoutViolation {
                     kind: LayoutViolationKind::NegativeConstraintOverflow,
                     element_id: "NegativeDimensionStyle".to_string(),

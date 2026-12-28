@@ -32,9 +32,17 @@ mod tests {
         let engine = ArchitecturalTasteEngine::new();
 
         let clean_tradeoffs = ArchitecturalTasteEngine::create_tradeoff_matrix(
-            8, 8, 10, 8, "Clean Architecture with maximum modularity",
+            8,
+            8,
+            10,
+            8,
+            "Clean Architecture with maximum modularity",
         );
-        let clean_score = engine.evaluate_taste(ArchitecturalPattern::CleanArchitecture, &clean_tradeoffs, true);
+        let clean_score = engine.evaluate_taste(
+            ArchitecturalPattern::CleanArchitecture,
+            &clean_tradeoffs,
+            true,
+        );
 
         assert!(
             clean_score.value() >= 0.80,
@@ -44,9 +52,14 @@ mod tests {
         assert!(clean_score.is_high_taste());
 
         let dod_tradeoffs = ArchitecturalTasteEngine::create_tradeoff_matrix(
-            10, 10, 7, 6, "Zero-alloc data-oriented design",
+            10,
+            10,
+            7,
+            6,
+            "Zero-alloc data-oriented design",
         );
-        let dod_score = engine.evaluate_taste(ArchitecturalPattern::DataOriented, &dod_tradeoffs, true);
+        let dod_score =
+            engine.evaluate_taste(ArchitecturalPattern::DataOriented, &dod_tradeoffs, true);
 
         assert!(
             dod_score.value() >= 0.75,
@@ -69,12 +82,21 @@ mod tests {
         );
 
         let q = &questions[0];
-        assert_eq!(q.choices.len(), 3, "Each Socratic question must contain exactly 3 choices");
+        assert_eq!(
+            q.choices.len(),
+            3,
+            "Each Socratic question must contain exactly 3 choices"
+        );
 
         let rec_count = q.choices.iter().filter(|c| c.is_recommended).count();
-        assert_eq!(rec_count, 1, "Exactly 1 choice must be designated as recommended");
+        assert_eq!(
+            rec_count, 1,
+            "Exactly 1 choice must be designated as recommended"
+        );
 
-        let rec_choice = q.recommended_choice().expect("Recommended choice must exist");
+        let rec_choice = q
+            .recommended_choice()
+            .expect("Recommended choice must exist");
         assert!(
             rec_choice.title.starts_with("(Recommended"),
             "Recommended choice title must have '(Recommended' prefix, got: {}",
@@ -86,7 +108,11 @@ mod tests {
     #[test]
     fn test_tradeoff_matrix_validation_and_ratings() {
         let matrix = ArchitecturalTasteEngine::create_tradeoff_matrix(
-            9, 8, 10, 7, "High modularity and strong execution speed",
+            9,
+            8,
+            10,
+            7,
+            "High modularity and strong execution speed",
         );
 
         assert_eq!(matrix.execution_speed.value(), 9);
@@ -135,7 +161,10 @@ mod tests {
         let elapsed = start.elapsed();
         let avg_micros = (elapsed.as_micros() as f64) / (iterations as f64);
 
-        println!("⚡ Socratic dialogue generation average latency: {:.3} µs", avg_micros);
+        println!(
+            "⚡ Socratic dialogue generation average latency: {:.3} µs",
+            avg_micros
+        );
         let limit = if cfg!(debug_assertions) { 500.0 } else { 50.0 };
         assert!(
             avg_micros < limit,

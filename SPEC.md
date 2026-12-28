@@ -1,4 +1,4 @@
-﻿> **NOTE (2026-10-24): This specification is archived at v1.6.0. For current behavior (v2.5.0, 33 MCP tools, 32 invariant rules), see README.md and RELEASES.md.**
+﻿> **NOTE (Archived): This specification documents historical v1.6.0 behavior and is superseded by `README.md` and `CHANGELOG.md` for current `v2.7.6` (33 MCP tools, 33 invariant rules).**
 
 # locus-engine Formal Technical Specification
 
@@ -46,8 +46,7 @@ Core Subsystems:
 | **15**| INSECURE_RANDOMNESS | Weak PRNG (Math.random) used in cryptographic or token generation scopes. | Insecure randomness |
 | **16**| PATH_TRAVERSAL | Unsanitized user inputs concatenated directly into filesystem path variables. | Path traversal |
 | **17**| UNBOUNDED_REGEX | Unbounded regex execution risking high-complexity denial of service. | Regex complexity DoS |
-| **18**| DYNAMIC_CODE_EVAL | Dynamic code execution via eval(), 
-ew Function(), or unvalidated imports. | Arbitrary code eval |
+| **18**| DYNAMIC_CODE_EVAL | Dynamic code execution via eval(), new Function(), or unvalidated imports. | Arbitrary code eval |
 | **19**| UNTYPED_UNION_ACCESS | Polymorphic union property access without type narrowing discriminant checks. | Type safety evasion |
 | **20**| CIRCULAR_MEM_LEAK | Reference cycles in Rc<RefCell<T>> or Arc<Mutex<T>> lacking Weak references. | Circular memory leak |
 | **21**| ASYNC_CANCELLATION_SAFETY| Non-atomic mutations at asynchronous cancellation suspension points. | Corrupted state |
@@ -80,25 +79,25 @@ ew Function(), or unvalidated imports. | Arbitrary code eval |
 4. index_graph
 5. synthesize_contract
 6. extract_intent_slice
-7. erify_contract
-8. esolve_symbol
+7. verify_contract
+8. resolve_symbol
 9. get_blast_radius
-10. ind_references
+10. find_references
 11. prepare_context
-12. erified_patch
-13. egin_tx
+12. verified_patch
+13. begin_tx
 14. stage_tx
 15. commit_tx
-16. ollback_tx
-17. uto_remediate
-18. cquire_symbol_lease
-19. elease_symbol_lease
-20. enew_symbol_lease
-21. 	race_taint_flow
+16. rollback_tx
+17. auto_remediate
+18. acquire_symbol_lease
+19. release_symbol_lease
+20. renew_symbol_lease
+21. trace_taint_flow
 22. hybrid_search
 23. query_cst [NEW v1.6.0]
-24. udit_taint_path [NEW v1.6.0]
-25. cquire_subtree_lease [NEW v1.6.0]
-26. erify_occ_token [NEW v1.6.0]
+24. audit_taint_path [NEW v1.6.0]
+25. acquire_subtree_lease [NEW v1.6.0]
+26. verify_occ_token [NEW v1.6.0]
 27. morph_ast [NEW v1.6.0]
 28. simd_vector_search [NEW v1.6.0]

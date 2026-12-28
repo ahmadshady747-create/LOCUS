@@ -55,34 +55,45 @@ impl CheckpointIssuer {
 
         // 3. Persist to disk if target directory is specified
         if !target_dir.as_os_str().is_empty() {
-            fs::create_dir_all(target_dir)
-                .map_err(|e| CompactorError::IoError(format!("Failed to create snapshot directory: {}", e)))?;
+            fs::create_dir_all(target_dir).map_err(|e| {
+                CompactorError::IoError(format!("Failed to create snapshot directory: {}", e))
+            })?;
 
             let file_name = format!("checkpoint_{:016x}.snap", sequence_number);
             let file_path = target_dir.join(file_name);
 
-            let encoded = serde_json::to_vec(&snapshot)
-                .map_err(|e| CompactorError::IoError(format!("Failed to serialize snapshot: {}", e)))?;
+            let encoded = serde_json::to_vec(&snapshot).map_err(|e| {
+                CompactorError::IoError(format!("Failed to serialize snapshot: {}", e))
+            })?;
 
             let mut file = OpenOptions::new()
                 .create(true)
                 .write(true)
                 .truncate(true)
                 .open(&file_path)
-                .map_err(|e| CompactorError::IoError(format!("Failed to open snapshot file for writing: {}", e)))?;
+                .map_err(|e| {
+                    CompactorError::IoError(format!(
+                        "Failed to open snapshot file for writing: {}",
+                        e
+                    ))
+                })?;
 
-            file.write_all(&encoded)
-                .map_err(|e| CompactorError::IoError(format!("Failed to write snapshot file: {}", e)))?;
+            file.write_all(&encoded).map_err(|e| {
+                CompactorError::IoError(format!("Failed to write snapshot file: {}", e))
+            })?;
 
-            file.sync_all()
-                .map_err(|e| CompactorError::IoError(format!("Failed to fsync snapshot file: {}", e)))?;
+            file.sync_all().map_err(|e| {
+                CompactorError::IoError(format!("Failed to fsync snapshot file: {}", e))
+            })?;
         }
 
         Ok(snapshot)
     }
 
     /// Loads and verifies a checkpoint snapshot from disk, validating both SHA-256 and CRC32-C.
-    pub fn load_and_verify_checkpoint(snapshot_path: &Path) -> Result<CheckpointSnapshot, CompactorError> {
+    pub fn load_and_verify_checkpoint(
+        snapshot_path: &Path,
+    ) -> Result<CheckpointSnapshot, CompactorError> {
         let mut file = File::open(snapshot_path)
             .map_err(|e| CompactorError::IoError(format!("Failed to open snapshot file: {}", e)))?;
 
@@ -90,8 +101,9 @@ impl CheckpointIssuer {
         file.read_to_end(&mut bytes)
             .map_err(|e| CompactorError::IoError(format!("Failed to read snapshot file: {}", e)))?;
 
-        let snapshot: CheckpointSnapshot = serde_json::from_slice(&bytes)
-            .map_err(|e| CompactorError::CorruptedSegment(format!("Corrupted snapshot JSON: {}", e)))?;
+        let snapshot: CheckpointSnapshot = serde_json::from_slice(&bytes).map_err(|e| {
+            CompactorError::CorruptedSegment(format!("Corrupted snapshot JSON: {}", e))
+        })?;
 
         // Verify SHA-256 checksum
         let computed_sha = AstContextCache::sha256_digest(&snapshot.serialized_state);
@@ -117,7 +129,10 @@ impl CheckpointIssuer {
     }
 
     /// Purges older checkpoint files, retaining only the most recent `keep_count` snapshots.
-    pub fn purge_old_checkpoints(checkpoint_dir: &Path, keep_count: usize) -> Result<usize, CompactorError> {
+    pub fn purge_old_checkpoints(
+        checkpoint_dir: &Path,
+        keep_count: usize,
+    ) -> Result<usize, CompactorError> {
         if !checkpoint_dir.exists() {
             return Ok(0);
         }

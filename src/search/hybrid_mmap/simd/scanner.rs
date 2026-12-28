@@ -59,9 +59,7 @@ impl SimdBatchScanner {
                 DistanceMetric::CosineSimilarity => {
                     SimdMathKernel::cosine_similarity(query, &record.embedding)
                 }
-                DistanceMetric::DotProduct => {
-                    SimdMathKernel::dot_product(query, &record.embedding)
-                }
+                DistanceMetric::DotProduct => SimdMathKernel::dot_product(query, &record.embedding),
                 DistanceMetric::EuclideanSquared => unreachable!(),
             };
 
@@ -85,11 +83,7 @@ impl SimdBatchScanner {
 
     /// Handles distance metrics (Euclidean) where LOWER distances are better.
     /// Uses a Max-Heap of size K to retain the smallest K distances.
-    fn scan_min_distances(
-        query: &[f32],
-        records: &[VectorRecord],
-        k: usize,
-    ) -> Vec<ScoredVector> {
+    fn scan_min_distances(query: &[f32], records: &[VectorRecord], k: usize) -> Vec<ScoredVector> {
         let mut max_heap: BinaryHeap<ScoredVector> = BinaryHeap::with_capacity(k);
 
         for record in records {
@@ -108,7 +102,7 @@ impl SimdBatchScanner {
 
         let mut out: Vec<ScoredVector> = max_heap.into_iter().collect();
         // Sort ascending (lowest distance first)
-        out.sort_by(|a, b| a.cmp(b));
+        out.sort();
         out
     }
 }

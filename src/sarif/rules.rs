@@ -319,7 +319,11 @@ fn rule(
         full_description: Some(MultiformatMessageString::new(full_desc)),
         default_configuration: Some(ReportingConfiguration {
             level,
-            rank: Some(if level == SarifLevel::Error { 10.0 } else { 5.0 }),
+            rank: Some(if level == SarifLevel::Error {
+                10.0
+            } else {
+                5.0
+            }),
         }),
         help_uri: Some(help_uri.to_string()),
         properties: Some(json!({

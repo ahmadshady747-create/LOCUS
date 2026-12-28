@@ -31,7 +31,8 @@ impl ToolSecurityAuditor {
         let start = Instant::now();
 
         // Phase 1: Static AST Capability & Taint Analysis
-        let mut violations = ToolAstAnalyzer::analyze(&spec.implementation_body, granted_capabilities);
+        let mut violations =
+            ToolAstAnalyzer::analyze(&spec.implementation_body, granted_capabilities);
 
         // Phase 2: Synthetic Fuzz & Sandbox Execution (only if static checks passed)
         if violations.is_empty() {
@@ -200,7 +201,10 @@ mod tests {
         let elapsed = start.elapsed();
         let avg_us = elapsed.as_micros() as f64 / (iterations as f64);
 
-        println!("⚡ Average Meta-MCP Tool Verification Latency: {:.3} µs", avg_us);
+        println!(
+            "⚡ Average Meta-MCP Tool Verification Latency: {:.3} µs",
+            avg_us
+        );
 
         let budget_us = if cfg!(debug_assertions) { 500.0 } else { 50.0 };
         assert!(

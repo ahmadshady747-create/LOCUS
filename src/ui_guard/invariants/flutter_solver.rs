@@ -50,9 +50,15 @@ impl FlutterLayoutSolver {
         for (idx, line) in lines.iter().enumerate() {
             let trimmed = line.trim();
 
-            if trimmed.starts_with("Column(") || trimmed.contains(" Column(") || trimmed.contains(" Column (") {
+            if trimmed.starts_with("Column(")
+                || trimmed.contains(" Column(")
+                || trimmed.contains(" Column (")
+            {
                 flex_stack.push((idx, "Column"));
-            } else if trimmed.starts_with("Row(") || trimmed.contains(" Row(") || trimmed.contains(" Row (") {
+            } else if trimmed.starts_with("Row(")
+                || trimmed.contains(" Row(")
+                || trimmed.contains(" Row (")
+            {
                 flex_stack.push((idx, "Row"));
             } else if trimmed.starts_with("Flex(") || trimmed.contains(" Flex(") {
                 flex_stack.push((idx, "Flex"));
@@ -60,12 +66,14 @@ impl FlutterLayoutSolver {
 
             if !flex_stack.is_empty() {
                 for &unbounded in &unbounded_widgets {
-                    if trimmed.contains(&format!("{}(", unbounded)) || trimmed.contains(&format!("{} (", unbounded)) {
+                    if trimmed.contains(&format!("{}(", unbounded))
+                        || trimmed.contains(&format!("{} (", unbounded))
+                    {
                         // Check if immediately wrapped by Expanded or Flexible or SizedBox in preceding 3 lines
                         let mut is_wrapped = false;
                         let start_check = idx.saturating_sub(3);
-                        for check_idx in start_check..=idx {
-                            let l = lines[check_idx].trim();
+                        for line in &lines[start_check..=idx] {
+                            let l = line.trim();
                             if l.contains("Expanded(")
                                 || l.contains("Flexible(")
                                 || l.contains("SizedBox(")
@@ -78,7 +86,8 @@ impl FlutterLayoutSolver {
                         }
 
                         if !is_wrapped {
-                            let (_, flex_name) = flex_stack.last().copied().unwrap_or((0, "Column"));
+                            let (_, flex_name) =
+                                flex_stack.last().copied().unwrap_or((0, "Column"));
                             violations.push(LayoutViolation {
                                 kind: LayoutViolationKind::RenderFlexOverflowUnboundedChild,
                                 element_id: unbounded.to_string(),
@@ -98,10 +107,13 @@ impl FlutterLayoutSolver {
             }
 
             // Simple stack unwinding on closing parenthesis
-            if (trimmed.ends_with("),") || trimmed.ends_with(");") || trimmed.ends_with(')')) && !flex_stack.is_empty() {
-                if trimmed.contains("children:") || trimmed.starts_with(']') || trimmed.starts_with('}') {
-                    flex_stack.pop();
-                }
+            if (trimmed.ends_with("),") || trimmed.ends_with(");") || trimmed.ends_with(')'))
+                && !flex_stack.is_empty()
+                && (trimmed.contains("children:")
+                    || trimmed.starts_with(']')
+                    || trimmed.starts_with('}'))
+            {
+                flex_stack.pop();
             }
         }
     }
@@ -130,8 +142,7 @@ impl FlutterLayoutSolver {
                     let mut has_shrinkwrap = false;
                     let mut has_never_scroll = false;
                     let end_look = (idx + 8).min(len);
-                    for check_idx in idx..end_look {
-                        let l = lines[check_idx];
+                    for &l in &lines[idx..end_look] {
                         if l.contains("shrinkWrap: true") {
                             has_shrinkwrap = true;
                         }
@@ -162,7 +173,11 @@ impl FlutterLayoutSolver {
     }
 
     /// Detects state mutations (e.g. `setState()`) invoked directly inside the `build()` method pass.
-    fn check_build_phase_state_mutations(&self, source: &str, violations: &mut Vec<LayoutViolation>) {
+    fn check_build_phase_state_mutations(
+        &self,
+        source: &str,
+        violations: &mut Vec<LayoutViolation>,
+    ) {
         let tokens = tokenize(source);
         let len = tokens.len();
 
@@ -202,9 +217,13 @@ impl FlutterLayoutSolver {
                     // Check if called inside an inline handler like `onPressed: () { setState(...) }`
                     let mut in_handler = false;
                     let lookback = i.saturating_sub(15);
-                    for k in lookback..i {
-                        let prev_text = tokens[k].1;
-                        if prev_text.starts_with("on") || prev_text == "onPressed" || prev_text == "onTap" || prev_text == "onChanged" {
+                    for tok in &tokens[lookback..i] {
+                        let prev_text = tok.1;
+                        if prev_text.starts_with("on")
+                            || prev_text == "onPressed"
+                            || prev_text == "onTap"
+                            || prev_text == "onChanged"
+                        {
                             in_handler = true;
                             break;
                         }
@@ -233,12 +252,15 @@ impl FlutterLayoutSolver {
 
         for (idx, line) in lines.iter().enumerate() {
             let trimmed = line.trim();
-            if trimmed.contains(".map((e) =>") || trimmed.contains(".map((item) =>") || trimmed.contains(".map(") {
+            if trimmed.contains(".map((e) =>")
+                || trimmed.contains(".map((item) =>")
+                || trimmed.contains(".map(")
+            {
                 // Check if the returned widget has a key: property
                 let end_look = (idx + 5).min(len);
                 let mut has_key = false;
-                for check_idx in idx..end_look {
-                    if lines[check_idx].contains("key:") || lines[check_idx].contains("Key(") {
+                for line in &lines[idx..end_look] {
+                    if line.contains("key:") || line.contains("Key(") {
                         has_key = true;
                         break;
                     }
@@ -261,7 +283,9 @@ impl FlutterLayoutSolver {
     fn check_negative_constraints(&self, source: &str, violations: &mut Vec<LayoutViolation>) {
         for (idx, line) in source.lines().enumerate() {
             let trimmed = line.trim();
-            if trimmed.contains("EdgeInsets") && (trimmed.contains("(-") || trimmed.contains(", -") || trimmed.contains(": -")) {
+            if trimmed.contains("EdgeInsets")
+                && (trimmed.contains("(-") || trimmed.contains(", -") || trimmed.contains(": -"))
+            {
                 violations.push(LayoutViolation {
                     kind: LayoutViolationKind::NegativeConstraintOverflow,
                     element_id: "NegativeEdgeInsets".to_string(),

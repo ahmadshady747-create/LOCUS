@@ -6,7 +6,9 @@
 #![forbid(unsafe_code)]
 
 use crate::meta_mcp::verifier::types::SecurityViolation;
-use crate::sarif::rules::{get_canonical_rules, lookup_rule, rule_id_for_security_violation, rule_id_for_violation};
+use crate::sarif::rules::{
+    get_canonical_rules, lookup_rule, rule_id_for_security_violation, rule_id_for_violation,
+};
 use crate::sarif::types::{
     ArtifactContent, ArtifactLocation, CodeFlow, Invocation, Location, Message, PhysicalLocation,
     Region, ReportingDescriptor, SarifError, SarifLevel, SarifLog, SarifResult, SarifRun,
@@ -59,6 +61,8 @@ impl SarifReportGenerator {
     }
 
     /// Appends an invariant violation finding with line and column span.
+    // Public API signature kept intact to preserve compatibility with callers/tests.
+    #[allow(clippy::too_many_arguments)]
     pub fn add_violation(
         &mut self,
         file_uri: &str,
@@ -116,27 +120,18 @@ impl SarifReportGenerator {
         let mut generator = Self::new();
 
         if let Some(violation) = &report.violation {
-            let detail = report.detail.as_deref().unwrap_or("Invariant violation detected");
-            generator.add_violation(
-                file_uri,
-                violation.clone(),
-                detail,
-                1,
-                1,
-                1,
-                1,
-                None,
-            );
+            let detail = report
+                .detail
+                .as_deref()
+                .unwrap_or("Invariant violation detected");
+            generator.add_violation(file_uri, violation.clone(), detail, 1, 1, 1, 1, None);
         }
 
         generator
     }
 
     /// Ingests security violations from the dynamic sandbox verifier.
-    pub fn from_security_violations(
-        file_uri: &str,
-        violations: &[SecurityViolation],
-    ) -> Self {
+    pub fn from_security_violations(file_uri: &str, violations: &[SecurityViolation]) -> Self {
         let mut generator = Self::new();
 
         for v in violations {
@@ -218,7 +213,12 @@ impl SarifReportGenerator {
         let primary_loc = if let Some(first) = steps.first() {
             Location::from_physical(PhysicalLocation {
                 artifact_location: ArtifactLocation::new(&first.0),
-                region: Some(Region::from_line_col(first.1, first.2, first.1, first.2 + first.3.len())),
+                region: Some(Region::from_line_col(
+                    first.1,
+                    first.2,
+                    first.1,
+                    first.2 + first.3.len(),
+                )),
                 context_region: None,
             })
         } else {
@@ -291,7 +291,8 @@ impl SarifReportGenerator {
     /// Exports the SARIF report to a pretty-formatted JSON string with zero copying.
     pub fn export_to_json(&self) -> Result<String, SarifError> {
         let log = self.as_ref_log();
-        serde_json::to_string_pretty(&log).map_err(|e| SarifError::SerializationError(e.to_string()))
+        serde_json::to_string_pretty(&log)
+            .map_err(|e| SarifError::SerializationError(e.to_string()))
     }
 
     /// Exports the SARIF report to a high-throughput compact JSON string with zero copying.

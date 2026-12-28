@@ -5,15 +5,14 @@
 
 #![forbid(unsafe_code)]
 
+use regex::Regex;
 use std::sync::LazyLock;
 use std::time::Instant;
-use regex::Regex;
 
 use crate::graph::SymbolGraph;
 use crate::intent::socratic::edge_case_detector::EdgeCaseDetector;
 use crate::intent::socratic::types::{
-    AmbiguityScore, AmbiguousTarget, EntropyBreakdown, EntropyThresholdConfig,
-    IntentEntropyReport,
+    AmbiguityScore, AmbiguousTarget, EntropyBreakdown, EntropyThresholdConfig, IntentEntropyReport,
 };
 
 // ---------------------------------------------------------------------------
@@ -87,7 +86,10 @@ impl AmbiguityEntropyCalculator {
             has_explicit_path = true;
         } else if RE_FILE_EXTENSIONS.is_match(trimmed) {
             scope_entropy = 0.30;
-        } else if trimmed.contains("src/") || trimmed.contains("src\\") || trimmed.contains("module") {
+        } else if trimmed.contains("src/")
+            || trimmed.contains("src\\")
+            || trimmed.contains("module")
+        {
             scope_entropy = 0.40;
         } else {
             scope_entropy = 0.90;
@@ -101,7 +103,20 @@ impl AmbiguityEntropyCalculator {
             if let Some(ident) = cap.get(1) {
                 let s = ident.as_str();
                 // Filter out common english words matching PascalCase
-                if !matches!(s, "I" | "The" | "A" | "An" | "In" | "On" | "For" | "To" | "Of" | "And" | "Or" | "Is") {
+                if !matches!(
+                    s,
+                    "I" | "The"
+                        | "A"
+                        | "An"
+                        | "In"
+                        | "On"
+                        | "For"
+                        | "To"
+                        | "Of"
+                        | "And"
+                        | "Or"
+                        | "Is"
+                ) {
                     extracted_identifiers.push(s.to_string());
                 }
             }
@@ -118,11 +133,8 @@ impl AmbiguityEntropyCalculator {
             let mut ambiguous_count = 0;
 
             for ident in &extracted_identifiers {
-                let matches: Vec<&crate::types::SymbolNode> = graph
-                    .nodes
-                    .values()
-                    .filter(|n| n.name == *ident)
-                    .collect();
+                let matches: Vec<&crate::types::SymbolNode> =
+                    graph.nodes.values().filter(|n| n.name == *ident).collect();
 
                 if matches.is_empty() {
                     missing_symbols.push(ident.clone());
@@ -130,8 +142,10 @@ impl AmbiguityEntropyCalculator {
                     resolved_count += 1;
                 } else {
                     ambiguous_count += 1;
-                    let candidate_paths: Vec<String> = matches.iter().map(|s| s.file.clone()).collect();
-                    let candidate_kinds: Vec<String> = matches.iter().map(|s| s.kind.to_string()).collect();
+                    let candidate_paths: Vec<String> =
+                        matches.iter().map(|s| s.file.clone()).collect();
+                    let candidate_kinds: Vec<String> =
+                        matches.iter().map(|s| s.kind.to_string()).collect();
                     ambiguous_targets.push(AmbiguousTarget {
                         identifier: ident.clone(),
                         candidate_paths,
@@ -149,7 +163,10 @@ impl AmbiguityEntropyCalculator {
             let total_idents = extracted_identifiers.len() as f32;
             let missing_ratio = (missing_symbols.len() as f32) / total_idents;
             let ambig_ratio = (ambiguous_count as f32) / total_idents;
-            symbol_entropy = (0.20 * (1.0 - (resolved_count as f32 / total_idents)) + 0.40 * missing_ratio + 0.40 * ambig_ratio).clamp(0.0, 1.0);
+            symbol_entropy = (0.20 * (1.0 - (resolved_count as f32 / total_idents))
+                + 0.40 * missing_ratio
+                + 0.40 * ambig_ratio)
+                .clamp(0.0, 1.0);
         } else {
             // No graph provided: evaluate syntactic density of identifiers
             let id_count = extracted_identifiers.len();
@@ -221,13 +238,15 @@ impl AmbiguityEntropyCalculator {
 
         if !has_explicit_path && scope_entropy > 0.35 {
             socratic_clarification_questions.push(
-                "Which specific source file path or module should be created or modified?".to_string(),
+                "Which specific source file path or module should be created or modified?"
+                    .to_string(),
             );
         }
 
         if symbol_entropy > 0.40 && extracted_identifiers.is_empty() {
             socratic_clarification_questions.push(
-                "What are the exact names of the functions, structs, or components to implement?".to_string(),
+                "What are the exact names of the functions, structs, or components to implement?"
+                    .to_string(),
             );
         }
 

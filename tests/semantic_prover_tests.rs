@@ -52,33 +52,65 @@ fn test_semantic_prover_multi_hazard_proof_card_generation() {
     assert!(!report.passed);
 
     // Verify S1 Proof Card
-    let s1_proof = report.proofs.iter().find(|p| p.rule_id == "S1").expect("S1 proof");
+    let s1_proof = report
+        .proofs
+        .iter()
+        .find(|p| p.rule_id == "S1")
+        .expect("S1 proof");
     assert_eq!(s1_proof.rule_name, "AsyncIteratorRace");
     assert!(s1_proof.mathematical_proof.contains("wp(forEach"));
-    assert!(s1_proof.counterexample.as_ref().unwrap().contains("items.forEach"));
+    assert!(s1_proof
+        .counterexample
+        .as_ref()
+        .unwrap()
+        .contains("items.forEach"));
 
     // Verify S2 Proof Card
-    let s2_proof = report.proofs.iter().find(|p| p.rule_id == "S2").expect("S2 proof");
+    let s2_proof = report
+        .proofs
+        .iter()
+        .find(|p| p.rule_id == "S2")
+        .expect("S2 proof");
     assert_eq!(s2_proof.rule_name, "MapObjectKeyIdentity");
     assert!(s2_proof.mathematical_proof.contains("SameValueZero"));
-    assert!(s2_proof.counterexample.as_ref().unwrap().contains("map.set"));
+    assert!(s2_proof
+        .counterexample
+        .as_ref()
+        .unwrap()
+        .contains("map.set"));
 
     // Verify S3 Proof Card
-    let s3_proof = report.proofs.iter().find(|p| p.rule_id == "S3").expect("S3 proof");
+    let s3_proof = report
+        .proofs
+        .iter()
+        .find(|p| p.rule_id == "S3")
+        .expect("S3 proof");
     assert_eq!(s3_proof.rule_name, "NumericSortLexicographic");
     assert!(s3_proof.mathematical_proof.contains("Sort_lex"));
     assert!(s3_proof.remediation_patch.contains("(a, b) => a - b"));
 
     // Verify S4 Proof Card
-    let s4_proof = report.proofs.iter().find(|p| p.rule_id == "S4").expect("S4 proof");
+    let s4_proof = report
+        .proofs
+        .iter()
+        .find(|p| p.rule_id == "S4")
+        .expect("S4 proof");
     assert_eq!(s4_proof.rule_name, "DatePrototypeLossViaJson");
     assert!(s4_proof.mathematical_proof.contains("JSON.stringify"));
 
     // Verify S5 Proof Card
-    let s5_proof = report.proofs.iter().find(|p| p.rule_id == "S5").expect("S5 proof");
+    let s5_proof = report
+        .proofs
+        .iter()
+        .find(|p| p.rule_id == "S5")
+        .expect("S5 proof");
     assert_eq!(s5_proof.rule_name, "CalendarArithmeticMismatch");
     assert!(s5_proof.mathematical_proof.contains("getMonth"));
-    assert!(s5_proof.counterexample.as_ref().unwrap().contains("d.getMonth() is 11"));
+    assert!(s5_proof
+        .counterexample
+        .as_ref()
+        .unwrap()
+        .contains("d.getMonth() is 11"));
 }
 
 #[test]
@@ -131,7 +163,9 @@ fn test_mcp_tool_30_semantic_analyze_json_rpc() {
     let resp: Value = serde_json::from_str(&resp_str).expect("Valid JSON-RPC");
 
     assert_eq!(resp["id"], "sem-30-test");
-    let text = resp["result"]["content"][0]["text"].as_str().expect("Text response");
+    let text = resp["result"]["content"][0]["text"]
+        .as_str()
+        .expect("Text response");
 
     let parsed_result: Value = serde_json::from_str(text).expect("Valid tool payload");
     assert_eq!(parsed_result["status"], "violations_detected");
@@ -144,7 +178,13 @@ fn test_mcp_tool_30_semantic_analyze_json_rpc() {
     // Verify SARIF log attachment
     assert!(parsed_result["sarifLog"].is_object());
     assert_eq!(parsed_result["sarifLog"]["version"], "2.1.0");
-    assert_eq!(parsed_result["sarifLog"]["runs"][0]["results"].as_array().unwrap().len(), 2);
+    assert_eq!(
+        parsed_result["sarifLog"]["runs"][0]["results"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
 }
 
 #[test]
@@ -205,7 +245,10 @@ fn test_semantic_prover_latency_budget() {
     let total_ms = start.elapsed().as_secs_f64() * 1000.0;
     let avg_latency_ms = total_ms / (iterations as f64);
 
-    println!("⚡ Average Semantic Prover Execution Latency: {:.4}ms", avg_latency_ms);
+    println!(
+        "⚡ Average Semantic Prover Execution Latency: {:.4}ms",
+        avg_latency_ms
+    );
 
     // Release budget: 6ms, up to 50ms in unoptimized debug build.
     // The old 1.2ms budget passed on CI for commit 4b3bf6a but fails

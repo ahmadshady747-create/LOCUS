@@ -5,8 +5,8 @@
 
 #![forbid(unsafe_code)]
 
-use std::sync::LazyLock;
 use regex::Regex;
+use std::sync::LazyLock;
 
 use crate::cst::green::{GreenNode, GreenNodeBuilder, SyntaxKind, TextRange, TextSize};
 use crate::cst::lexer::tokenize;
@@ -73,10 +73,11 @@ impl RustCstDriver {
                             .take(6)
                             .any(|(k, _)| *k == SyntaxKind::FnKw))
                     || (kind == SyntaxKind::PubKw
-                        && tokens[i + 1..len]
-                            .iter()
-                            .take(6)
-                            .any(|(k, _)| *k == SyntaxKind::FnKw || *k == SyntaxKind::AsyncKw || *k == SyntaxKind::ExternKw))
+                        && tokens[i + 1..len].iter().take(6).any(|(k, _)| {
+                            *k == SyntaxKind::FnKw
+                                || *k == SyntaxKind::AsyncKw
+                                || *k == SyntaxKind::ExternKw
+                        }))
                     || (kind == SyntaxKind::ExternKw
                         && tokens[i + 1..len]
                             .iter()
@@ -107,10 +108,9 @@ impl RustCstDriver {
                 let is_impl_start = kind == SyntaxKind::ImplKw;
 
                 let is_extern_block = kind == SyntaxKind::ExternKw
-                    && tokens[i + 1..len]
-                        .iter()
-                        .take(4)
-                        .any(|(k, _)| *k == SyntaxKind::OpenBrace || *k == SyntaxKind::StringLiteral);
+                    && tokens[i + 1..len].iter().take(4).any(|(k, _)| {
+                        *k == SyntaxKind::OpenBrace || *k == SyntaxKind::StringLiteral
+                    });
 
                 if is_fn_start {
                     builder.start_node(SyntaxKind::FunctionDecl);
@@ -188,7 +188,10 @@ impl RustCstDriver {
             } else if kind == SyntaxKind::Hash {
                 let mut j = i;
                 let mut attr_text = String::new();
-                while j < len && tokens[j].0 != SyntaxKind::CloseBracket && tokens[j].0 != SyntaxKind::Newline {
+                while j < len
+                    && tokens[j].0 != SyntaxKind::CloseBracket
+                    && tokens[j].0 != SyntaxKind::Newline
+                {
                     attr_text.push_str(tokens[j].1);
                     j += 1;
                 }
@@ -212,9 +215,9 @@ impl RustCstDriver {
                 };
 
                 let mut name = String::new();
-                for k in (i + 1)..len.min(i + 6) {
-                    if tokens[k].0 == SyntaxKind::Ident {
-                        name = tokens[k].1.to_string();
+                for &(tk, tt) in &tokens[(i + 1)..len.min(i + 6)] {
+                    if tk == SyntaxKind::Ident {
+                        name = tt.to_string();
                         break;
                     }
                 }
@@ -222,7 +225,11 @@ impl RustCstDriver {
                 if !name.is_empty() {
                     let mut visibility = SystemsVisibility::Private;
                     let is_ffi = current_attrs.iter().any(|a| a.contains("no_mangle"))
-                        || tokens[..i].iter().rev().take(8).any(|(k, t)| *k == SyntaxKind::StringLiteral && *t == "\"C\"");
+                        || tokens[..i]
+                            .iter()
+                            .rev()
+                            .take(8)
+                            .any(|(k, t)| *k == SyntaxKind::StringLiteral && *t == "\"C\"");
 
                     for p in i.saturating_sub(6)..i {
                         if tokens[p].0 == SyntaxKind::PubKw {
@@ -240,16 +247,18 @@ impl RustCstDriver {
                     let sig_end = offset + tok_len;
                     let mut sig_tokens = Vec::new();
                     let sig_start_idx = i.saturating_sub(4);
-                    for s in sig_start_idx..len.min(i + 25) {
-                        if tokens[s].0 == SyntaxKind::OpenBrace || tokens[s].0 == SyntaxKind::Semicolon {
+                    for &(sk, st) in &tokens[sig_start_idx..len.min(i + 25)] {
+                        if sk == SyntaxKind::OpenBrace || sk == SyntaxKind::Semicolon {
                             break;
                         }
-                        sig_tokens.push(tokens[s].1);
+                        sig_tokens.push(st);
                     }
                     let signature = sig_tokens.join("").trim().to_string();
 
                     let range = TextRange::new(offset, sig_end);
-                    let mut sym = SystemsResolvedSymbol::new(name, "rust", sym_kind, visibility, signature, range);
+                    let mut sym = SystemsResolvedSymbol::new(
+                        name, "rust", sym_kind, visibility, signature, range,
+                    );
                     if let Some(doc) = current_doc.take() {
                         sym = sym.with_doc(doc);
                     }
@@ -278,7 +287,10 @@ impl RustCstDriver {
     }
 
     /// Extracts FFI exported and imported boundaries.
-    pub fn extract_ffi_boundaries(&self, source: &str) -> (Vec<ExportedSymbol>, Vec<ImportedSymbol>) {
+    pub fn extract_ffi_boundaries(
+        &self,
+        source: &str,
+    ) -> (Vec<ExportedSymbol>, Vec<ImportedSymbol>) {
         let tokens = tokenize(source);
         let mut exported = Vec::new();
         let mut imported = Vec::new();
@@ -302,7 +314,10 @@ impl RustCstDriver {
             if kind == SyntaxKind::Hash {
                 let mut j = i;
                 let mut attr_str = String::new();
-                while j < len && tokens[j].0 != SyntaxKind::CloseBracket && tokens[j].0 != SyntaxKind::Newline {
+                while j < len
+                    && tokens[j].0 != SyntaxKind::CloseBracket
+                    && tokens[j].0 != SyntaxKind::Newline
+                {
                     attr_str.push_str(tokens[j].1);
                     j += 1;
                 }
@@ -322,10 +337,10 @@ impl RustCstDriver {
             } else if kind == SyntaxKind::FnKw {
                 let mut fn_name = String::new();
                 let mut name_idx = i;
-                for k in (i + 1)..len.min(i + 4) {
-                    if tokens[k].0 == SyntaxKind::Ident {
-                        fn_name = tokens[k].1.to_string();
-                        name_idx = k;
+                for (offset_k, &(tk, tt)) in tokens[(i + 1)..len.min(i + 4)].iter().enumerate() {
+                    if tk == SyntaxKind::Ident {
+                        fn_name = tt.to_string();
+                        name_idx = i + 1 + offset_k;
                         break;
                     }
                 }
@@ -362,7 +377,11 @@ impl RustCstDriver {
                         let param_str = param_tokens.join("");
                         for part in param_str.split(',') {
                             let part = part.trim();
-                            if !part.is_empty() && part != "self" && part != "&self" && part != "&mut self" {
+                            if !part.is_empty()
+                                && part != "self"
+                                && part != "&self"
+                                && part != "&mut self"
+                            {
                                 if let Some((pname, ptype)) = part.split_once(':') {
                                     params.push(FfiParam {
                                         name: pname.trim().to_string(),
@@ -373,11 +392,17 @@ impl RustCstDriver {
                         }
 
                         let mut ret_idx = p_idx + 1;
-                        while ret_idx < len && tokens[ret_idx].0 != SyntaxKind::OpenBrace && tokens[ret_idx].0 != SyntaxKind::Semicolon {
+                        while ret_idx < len
+                            && tokens[ret_idx].0 != SyntaxKind::OpenBrace
+                            && tokens[ret_idx].0 != SyntaxKind::Semicolon
+                        {
                             if tokens[ret_idx].0 == SyntaxKind::Arrow {
                                 let mut ret_tokens = Vec::new();
                                 ret_idx += 1;
-                                while ret_idx < len && tokens[ret_idx].0 != SyntaxKind::OpenBrace && tokens[ret_idx].0 != SyntaxKind::Semicolon {
+                                while ret_idx < len
+                                    && tokens[ret_idx].0 != SyntaxKind::OpenBrace
+                                    && tokens[ret_idx].0 != SyntaxKind::Semicolon
+                                {
                                     ret_tokens.push(tokens[ret_idx].1);
                                     ret_idx += 1;
                                 }

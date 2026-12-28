@@ -5,9 +5,7 @@
 
 #![forbid(unsafe_code)]
 
-use crate::wal::log::types::{
-    TxId, WalError, WalFrame, WalFrameHeader, WalFrameType, WalVersion,
-};
+use crate::wal::log::types::{TxId, WalError, WalFrame, WalFrameHeader, WalFrameType, WalVersion};
 
 // ---------------------------------------------------------------------------
 // CRC32-C (Castagnoli Polynomial 0x82F63B78)

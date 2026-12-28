@@ -67,8 +67,19 @@ mod tests {
         // Tx 1: Fully committed
         let tx1 = TxId::from_raw(0x1001);
         let f_begin1 = BinaryFrameCodec::encode_frame(WalFrameType::BeginTx, tx1, &[]).unwrap();
-        let payload1 = WalMutationPayload::new(file, 100, (0, 0), "fn authenticated() -> bool { true }\n", 1);
-        let f_mut1 = BinaryFrameCodec::encode_frame(WalFrameType::SubtreeMutation, tx1, &payload1.to_bytes().unwrap()).unwrap();
+        let payload1 = WalMutationPayload::new(
+            file,
+            100,
+            (0, 0),
+            "fn authenticated() -> bool { true }\n",
+            1,
+        );
+        let f_mut1 = BinaryFrameCodec::encode_frame(
+            WalFrameType::SubtreeMutation,
+            tx1,
+            &payload1.to_bytes().unwrap(),
+        )
+        .unwrap();
         let f_commit1 = BinaryFrameCodec::encode_frame(WalFrameType::CommitTx, tx1, &[]).unwrap();
 
         buffer.extend_from_slice(&f_begin1);
@@ -79,7 +90,12 @@ mod tests {
         let tx2 = TxId::from_raw(0x2002);
         let f_begin2 = BinaryFrameCodec::encode_frame(WalFrameType::BeginTx, tx2, &[]).unwrap();
         let payload2 = WalMutationPayload::new(file, 200, (0, 0), "fn evil_injection() {}\n", 2);
-        let f_mut2 = BinaryFrameCodec::encode_frame(WalFrameType::SubtreeMutation, tx2, &payload2.to_bytes().unwrap()).unwrap();
+        let f_mut2 = BinaryFrameCodec::encode_frame(
+            WalFrameType::SubtreeMutation,
+            tx2,
+            &payload2.to_bytes().unwrap(),
+        )
+        .unwrap();
 
         buffer.extend_from_slice(&f_begin2);
         buffer.extend_from_slice(&f_mut2);
@@ -98,10 +114,18 @@ mod tests {
         assert_eq!(receipt.total_mutations_replayed, 1);
         assert_eq!(receipt.uncommitted_rolled_back, 1);
 
-        let tx1_rec = receipt.recovered_transactions.iter().find(|t| t.tx_id == tx1).unwrap();
+        let tx1_rec = receipt
+            .recovered_transactions
+            .iter()
+            .find(|t| t.tx_id == tx1)
+            .unwrap();
         assert_eq!(tx1_rec.status, TransactionRecoveryStatus::Committed);
 
-        let tx2_rec = receipt.recovered_transactions.iter().find(|t| t.tx_id == tx2).unwrap();
+        let tx2_rec = receipt
+            .recovered_transactions
+            .iter()
+            .find(|t| t.tx_id == tx2)
+            .unwrap();
         assert_eq!(tx2_rec.status, TransactionRecoveryStatus::RolledBack);
 
         // Verify file contents: Tx1 applied, Tx2 rolled back
@@ -142,10 +166,21 @@ mod tests {
 
         // 1. Valid committed transaction
         let tx1 = TxId::from_raw(0x3003);
-        buffer.extend_from_slice(&BinaryFrameCodec::encode_frame(WalFrameType::BeginTx, tx1, &[]).unwrap());
+        buffer.extend_from_slice(
+            &BinaryFrameCodec::encode_frame(WalFrameType::BeginTx, tx1, &[]).unwrap(),
+        );
         let payload = WalMutationPayload::new(file, 300, (0, 0), "pub struct User;\n", 1);
-        buffer.extend_from_slice(&BinaryFrameCodec::encode_frame(WalFrameType::SubtreeMutation, tx1, &payload.to_bytes().unwrap()).unwrap());
-        buffer.extend_from_slice(&BinaryFrameCodec::encode_frame(WalFrameType::CommitTx, tx1, &[]).unwrap());
+        buffer.extend_from_slice(
+            &BinaryFrameCodec::encode_frame(
+                WalFrameType::SubtreeMutation,
+                tx1,
+                &payload.to_bytes().unwrap(),
+            )
+            .unwrap(),
+        );
+        buffer.extend_from_slice(
+            &BinaryFrameCodec::encode_frame(WalFrameType::CommitTx, tx1, &[]).unwrap(),
+        );
 
         // 2. Append corrupted / partial torn bytes at EOF (e.g. truncated header)
         buffer.extend_from_slice(&[0x4C, 0x4F, 0x43, 0x57, 0x01, 0x00]); // 6 bytes of a 23-byte min frame
@@ -170,10 +205,27 @@ mod tests {
         // Generate 100 transactions
         for i in 0..100 {
             let tx = TxId::from_raw(i as u64 + 1);
-            buffer.extend_from_slice(&BinaryFrameCodec::encode_frame(WalFrameType::BeginTx, tx, &[]).unwrap());
-            let payload = WalMutationPayload::new(file, i as u64, (0, 0), format!("pub const VAL_{}: u32 = {};\n", i, i), i as u64);
-            buffer.extend_from_slice(&BinaryFrameCodec::encode_frame(WalFrameType::SubtreeMutation, tx, &payload.to_bytes().unwrap()).unwrap());
-            buffer.extend_from_slice(&BinaryFrameCodec::encode_frame(WalFrameType::CommitTx, tx, &[]).unwrap());
+            buffer.extend_from_slice(
+                &BinaryFrameCodec::encode_frame(WalFrameType::BeginTx, tx, &[]).unwrap(),
+            );
+            let payload = WalMutationPayload::new(
+                file,
+                i as u64,
+                (0, 0),
+                format!("pub const VAL_{}: u32 = {};\n", i, i),
+                i as u64,
+            );
+            buffer.extend_from_slice(
+                &BinaryFrameCodec::encode_frame(
+                    WalFrameType::SubtreeMutation,
+                    tx,
+                    &payload.to_bytes().unwrap(),
+                )
+                .unwrap(),
+            );
+            buffer.extend_from_slice(
+                &BinaryFrameCodec::encode_frame(WalFrameType::CommitTx, tx, &[]).unwrap(),
+            );
         }
 
         let start = Instant::now();
@@ -187,7 +239,10 @@ mod tests {
         let elapsed = start.elapsed();
 
         let avg_ms = elapsed.as_secs_f64() * 1000.0;
-        println!("⚡ Crash Recovery Time for 100 transactions: {:.4} ms", avg_ms);
+        println!(
+            "⚡ Crash Recovery Time for 100 transactions: {:.4} ms",
+            avg_ms
+        );
 
         // Release budget: 5ms, up to 50ms in unoptimized debug build.
         // The old 1.0ms budget failed on shared CI runners even though the

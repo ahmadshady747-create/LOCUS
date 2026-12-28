@@ -102,7 +102,9 @@ impl LiveDynamicToolRegistry {
         // 1. Fetch tool spec and verify active status
         let (spec, granted_caps, persistence) = {
             let mut tools = self.tools.write();
-            let tool = tools.get_mut(&tool_id).ok_or(RegistryError::ToolNotFound(tool_id))?;
+            let tool = tools
+                .get_mut(&tool_id)
+                .ok_or(RegistryError::ToolNotFound(tool_id))?;
 
             // Check revocation
             if tool.state == ToolLifecycleState::Revoked {
@@ -154,7 +156,9 @@ impl LiveDynamicToolRegistry {
     /// Revokes an active tool by ID.
     pub fn revoke_tool(&self, tool_id: DynamicToolId) -> Result<(), RegistryError> {
         let mut tools = self.tools.write();
-        let tool = tools.get_mut(&tool_id).ok_or(RegistryError::ToolNotFound(tool_id))?;
+        let tool = tools
+            .get_mut(&tool_id)
+            .ok_or(RegistryError::ToolNotFound(tool_id))?;
         tool.state = ToolLifecycleState::Revoked;
         self.version.fetch_add(1, Ordering::SeqCst);
         Ok(())

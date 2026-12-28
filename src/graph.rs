@@ -19,7 +19,8 @@ use crate::types::{
 
 // Rust patterns
 static RE_RS_FN: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?m)^\s*(?:pub(?:\([^)]+\))?\s+)?(?:async\s+)?fn\s+([a-zA-Z_][a-zA-Z0-9_]*)").unwrap()
+    Regex::new(r"(?m)^\s*(?:pub(?:\([^)]+\))?\s+)?(?:async\s+)?fn\s+([a-zA-Z_][a-zA-Z0-9_]*)")
+        .unwrap()
 });
 static RE_RS_STRUCT: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?m)^\s*(?:pub(?:\([^)]+\))?\s+)?struct\s+([a-zA-Z_][a-zA-Z0-9_]*)").unwrap()
@@ -40,7 +41,10 @@ static RE_RS_MOD: LazyLock<Regex> =
 
 // TypeScript / JavaScript / Frontend patterns
 static RE_TS_FN: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?m)^\s*(?:export\s+(?:default\s+)?)?(?:async\s+)?function\s+([a-zA-Z_$][a-zA-Z0-9_$]*)").unwrap()
+    Regex::new(
+        r"(?m)^\s*(?:export\s+(?:default\s+)?)?(?:async\s+)?function\s+([a-zA-Z_$][a-zA-Z0-9_$]*)",
+    )
+    .unwrap()
 });
 static RE_TS_CONST_FN: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?m)^\s*(?:export\s+)?(?:const|let|var)\s+([a-zA-Z_$][a-zA-Z0-9_$]*)\s*(?::\s*[^=]+)?\s*=\s*(?:async\s*)?(?:\([^)]*\)|[a-zA-Z_$][a-zA-Z0-9_$]*)\s*=>").unwrap()
@@ -61,12 +65,16 @@ static RE_TS_EXPORT_FROM: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 // Python patterns
-static RE_PY_DEF: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?m)^[ \t]*(?:async\s+)?def\s+([a-zA-Z_][a-zA-Z0-9_]*)").unwrap());
+static RE_PY_DEF: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?m)^[ \t]*(?:async\s+)?def\s+([a-zA-Z_][a-zA-Z0-9_]*)").unwrap()
+});
 static RE_PY_CLASS: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?m)^[ \t]*class\s+([a-zA-Z_][a-zA-Z0-9_]*)").unwrap());
 static RE_PY_IMPORT: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?m)^[ \t]*(?:from\s+([a-zA-Z0-9_.]+)\s+import\s+[^#\n]+|import\s+([a-zA-Z0-9_.]+))").unwrap()
+    Regex::new(
+        r"(?m)^[ \t]*(?:from\s+([a-zA-Z0-9_.]+)\s+import\s+[^#\n]+|import\s+([a-zA-Z0-9_.]+))",
+    )
+    .unwrap()
 });
 
 // ---------------------------------------------------------------------------
@@ -392,13 +400,13 @@ impl SymbolGraph {
         let mut docstring = None;
 
         let trimmed_after = after_colon.trim_start();
-        if trimmed_after.starts_with("\"\"\"") {
-            if let Some(end_doc) = trimmed_after[3..].find("\"\"\"") {
-                docstring = Some(trimmed_after[3..3 + end_doc].to_string());
+        if let Some(rest) = trimmed_after.strip_prefix("\"\"\"") {
+            if let Some(end_doc) = rest.find("\"\"\"") {
+                docstring = Some(rest[..end_doc].to_string());
             }
-        } else if trimmed_after.starts_with("'''") {
-            if let Some(end_doc) = trimmed_after[3..].find("'''") {
-                docstring = Some(trimmed_after[3..3 + end_doc].to_string());
+        } else if let Some(rest) = trimmed_after.strip_prefix("'''") {
+            if let Some(end_doc) = rest.find("'''") {
+                docstring = Some(rest[..end_doc].to_string());
             }
         }
 
@@ -542,7 +550,10 @@ impl SymbolGraph {
         let slice = &content[safe_start..];
         let mut lines = slice.split('\n');
         let first_line = lines.next().unwrap_or("");
-        let indent = first_line.chars().take_while(|c| *c == ' ' || *c == '\t').count();
+        let indent = first_line
+            .chars()
+            .take_while(|c| *c == ' ' || *c == '\t')
+            .count();
 
         // Track multiline signature header (e.g. `def foo(\n    a: int,\n) -> None:`)
         // so we do not prematurely terminate before the signature's closing `:`.
@@ -618,7 +629,10 @@ impl SymbolGraph {
                 continue;
             }
 
-            let line_indent = line_clean.chars().take_while(|c| *c == ' ' || *c == '\t').count();
+            let line_indent = line_clean
+                .chars()
+                .take_while(|c| *c == ' ' || *c == '\t')
+                .count();
             if line_indent <= indent {
                 let boundary = safe_start + current_offset;
                 return boundary.min(content.len());
@@ -753,10 +767,7 @@ impl SymbolGraph {
 
     /// Returns references to all SymbolNodes matching a given name.
     pub fn get_nodes_by_name<'a>(&'a self, name: &str) -> Vec<&'a SymbolNode> {
-        self.nodes
-            .values()
-            .filter(|n| n.name == name)
-            .collect()
+        self.nodes.values().filter(|n| n.name == name).collect()
     }
 
     fn build_resolved_symbol(&self, node: &SymbolNode) -> ResolvedSymbol {

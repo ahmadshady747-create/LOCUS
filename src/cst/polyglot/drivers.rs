@@ -5,8 +5,8 @@
 
 #![forbid(unsafe_code)]
 
-use std::sync::LazyLock;
 use regex::Regex;
+use std::sync::LazyLock;
 
 use crate::cst::green::{GreenNode, GreenNodeBuilder, SyntaxKind, TextRange, TextSize};
 use crate::cst::lexer::tokenize;
@@ -48,10 +48,11 @@ pub fn build_lossless_green(source: &str) -> Result<GreenNode, CstParseError> {
                 || kind == SyntaxKind::FuncKw
                 || kind == SyntaxKind::DefKw)
                 || (kind == SyntaxKind::AsyncKw
-                    && tokens[i + 1..]
-                        .iter()
-                        .take(5)
-                        .any(|(k, _)| *k == SyntaxKind::FnKw || *k == SyntaxKind::FuncKw || *k == SyntaxKind::DefKw))
+                    && tokens[i + 1..].iter().take(5).any(|(k, _)| {
+                        *k == SyntaxKind::FnKw
+                            || *k == SyntaxKind::FuncKw
+                            || *k == SyntaxKind::DefKw
+                    }))
                 || (kind == SyntaxKind::PubKw
                     || kind == SyntaxKind::PublicKw
                     || kind == SyntaxKind::ExportKw)
@@ -124,7 +125,6 @@ pub fn build_lossless_green(source: &str) -> Result<GreenNode, CstParseError> {
 
 pub use crate::cst::polyglot::systems::RustCstDriver;
 
-
 // ---------------------------------------------------------------------------
 // 2. TypeScript / JavaScript / TSX CST Driver
 // ---------------------------------------------------------------------------
@@ -134,7 +134,8 @@ static RE_TS_FN: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 static RE_TS_CLASS: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?m)^[ \t]*(?:export\s+)?(?:abstract\s+)?class\s+([a-zA-Z_$][a-zA-Z0-9_$]*)").unwrap()
+    Regex::new(r"(?m)^[ \t]*(?:export\s+)?(?:abstract\s+)?class\s+([a-zA-Z_$][a-zA-Z0-9_$]*)")
+        .unwrap()
 });
 
 static RE_TS_INTERFACE: LazyLock<Regex> = LazyLock::new(|| {
@@ -439,9 +440,8 @@ static RE_PY_DEF: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?m)^[ \t]*(?:async\s+)?def\s+([a-zA-Z_][a-zA-Z0-9_]*)").unwrap()
 });
 
-static RE_PY_CLASS: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?m)^[ \t]*class\s+([a-zA-Z_][a-zA-Z0-9_]*)").unwrap()
-});
+static RE_PY_CLASS: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?m)^[ \t]*class\s+([a-zA-Z_][a-zA-Z0-9_]*)").unwrap());
 
 #[derive(Debug, Default, Clone)]
 pub struct PythonCstDriver;
@@ -624,12 +624,14 @@ pub type CCppCstDriver = CppCstDriver;
 // 6. Dart CST Driver
 // ---------------------------------------------------------------------------
 
-static RE_DART_CLASS: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?m)^[ \t]*(?:abstract\s+)?class\s+([a-zA-Z0-9_]+)").unwrap()
-});
+static RE_DART_CLASS: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?m)^[ \t]*(?:abstract\s+)?class\s+([a-zA-Z0-9_]+)").unwrap());
 
 static RE_DART_FN: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?m)^[ \t]*(?:[a-zA-Z0-9_<>]+\s+)?([a-zA-Z_][a-zA-Z0-9_]*)\s*\([^)]*\)\s*(?:async\s*)?\{").unwrap()
+    Regex::new(
+        r"(?m)^[ \t]*(?:[a-zA-Z0-9_<>]+\s+)?([a-zA-Z_][a-zA-Z0-9_]*)\s*\([^)]*\)\s*(?:async\s*)?\{",
+    )
+    .unwrap()
 });
 
 #[derive(Debug, Default, Clone)]
@@ -804,9 +806,8 @@ impl UniversalCstDriver for DartCstDriver {
 // 7. Java CST Driver
 // ---------------------------------------------------------------------------
 
-static RE_JAVA_PACKAGE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?m)^[ \t]*package\s+([a-zA-Z0-9_.]+)\s*;").unwrap()
-});
+static RE_JAVA_PACKAGE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?m)^[ \t]*package\s+([a-zA-Z0-9_.]+)\s*;").unwrap());
 
 static RE_JAVA_CLASS: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?m)^[ \t]*(?:public\s+|protected\s+|private\s+)?(?:abstract\s+|final\s+)?(class|interface|enum|record)\s+([a-zA-Z0-9_]+)").unwrap()
@@ -1010,9 +1011,8 @@ impl UniversalCstDriver for JavaCstDriver {
 // 8. PHP CST Driver
 // ---------------------------------------------------------------------------
 
-static RE_PHP_NAMESPACE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?m)^[ \t]*namespace\s+([a-zA-Z0-9_\\]+)\s*;").unwrap()
-});
+static RE_PHP_NAMESPACE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?m)^[ \t]*namespace\s+([a-zA-Z0-9_\\]+)\s*;").unwrap());
 
 static RE_PHP_FN: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?m)^[ \t]*(?:public\s+|protected\s+|private\s+)?(?:static\s+)?function\s+([a-zA-Z_\x80-\xff][a-zA-Z0-9_\x80-\xff]*)").unwrap()
@@ -1243,7 +1243,12 @@ impl UniversalCstDriver for GenericPolyglotDriver {
         let source = tree.source_lossless_text();
         let mut cfg = ControlFlowGraph::new(self.language.clone(), 0);
         let entry = CfgNode::new(0, CfgNodeKind::Entry, TextRange::at(0, 0), "entry");
-        let exit = CfgNode::new(1, CfgNodeKind::Exit, TextRange::at(source.len() as TextSize, 0), "exit");
+        let exit = CfgNode::new(
+            1,
+            CfgNodeKind::Exit,
+            TextRange::at(source.len() as TextSize, 0),
+            "exit",
+        );
         cfg.add_node(entry);
         cfg.add_node(exit);
         cfg.add_edge(CfgEdge::new(0, 1, CfgEdgeKind::Sequential));

@@ -89,7 +89,10 @@ impl VisualLayoutSynthesizer {
     }
 
     /// Synthesizes a standardized, production-grade Login Screen mockup.
-    pub fn synthesize_login_screen(framework: TargetFramework, theme: ThemeMode) -> VisualMockupCard {
+    pub fn synthesize_login_screen(
+        framework: TargetFramework,
+        theme: ThemeMode,
+    ) -> VisualMockupCard {
         let title = "Login Screen";
         let card_id = MockupId::new(title, &framework.to_string());
 
@@ -156,7 +159,10 @@ impl VisualLayoutSynthesizer {
     }
 
     /// Synthesizes a high-density analytics Dashboard Screen mockup.
-    pub fn synthesize_dashboard_screen(framework: TargetFramework, theme: ThemeMode) -> VisualMockupCard {
+    pub fn synthesize_dashboard_screen(
+        framework: TargetFramework,
+        theme: ThemeMode,
+    ) -> VisualMockupCard {
         let title = "Swarm OS Dashboard";
         let card_id = MockupId::new(title, &framework.to_string());
 
@@ -180,9 +186,24 @@ impl VisualLayoutSynthesizer {
             },
             Self::theme_tokens(theme, VisualRole::NavigationBar),
             vec![
-                VisualElement::leaf("nav_item_overview", VisualRole::ActionButton, Some("Overview".to_string()), Self::theme_tokens(theme, VisualRole::ActionButton)),
-                VisualElement::leaf("nav_item_nodes", VisualRole::ActionButton, Some("Swarm Nodes".to_string()), Self::theme_tokens(theme, VisualRole::ActionButton)),
-                VisualElement::leaf("nav_item_security", VisualRole::ActionButton, Some("AST Guards".to_string()), Self::theme_tokens(theme, VisualRole::ActionButton)),
+                VisualElement::leaf(
+                    "nav_item_overview",
+                    VisualRole::ActionButton,
+                    Some("Overview".to_string()),
+                    Self::theme_tokens(theme, VisualRole::ActionButton),
+                ),
+                VisualElement::leaf(
+                    "nav_item_nodes",
+                    VisualRole::ActionButton,
+                    Some("Swarm Nodes".to_string()),
+                    Self::theme_tokens(theme, VisualRole::ActionButton),
+                ),
+                VisualElement::leaf(
+                    "nav_item_security",
+                    VisualRole::ActionButton,
+                    Some("AST Guards".to_string()),
+                    Self::theme_tokens(theme, VisualRole::ActionButton),
+                ),
             ],
         );
 
@@ -314,7 +335,15 @@ impl VisualLayoutSynthesizer {
     pub fn validate_layout_integrity(card: &VisualMockupCard) -> Result<(), MockupError> {
         fn check_element(elem: &VisualElement) -> Result<(), MockupError> {
             let (pt, pr, pb, pl) = elem.layout.padding;
-            if pt < 0.0 || pr < 0.0 || pb < 0.0 || pl < 0.0 || pt.is_nan() || pr.is_nan() || pb.is_nan() || pl.is_nan() {
+            if pt < 0.0
+                || pr < 0.0
+                || pb < 0.0
+                || pl < 0.0
+                || pt.is_nan()
+                || pr.is_nan()
+                || pb.is_nan()
+                || pl.is_nan()
+            {
                 return Err(MockupError::InvalidLayout(format!(
                     "Element '{}' contains negative or NaN padding: {:?}",
                     elem.id, elem.layout.padding
@@ -322,7 +351,15 @@ impl VisualLayoutSynthesizer {
             }
 
             let (mt, mr, mb, ml) = elem.layout.margin;
-            if mt < 0.0 || mr < 0.0 || mb < 0.0 || ml < 0.0 || mt.is_nan() || mr.is_nan() || mb.is_nan() || ml.is_nan() {
+            if mt < 0.0
+                || mr < 0.0
+                || mb < 0.0
+                || ml < 0.0
+                || mt.is_nan()
+                || mr.is_nan()
+                || mb.is_nan()
+                || ml.is_nan()
+            {
                 return Err(MockupError::InvalidLayout(format!(
                     "Element '{}' contains negative or NaN margin: {:?}",
                     elem.id, elem.layout.margin

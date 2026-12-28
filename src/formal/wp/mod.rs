@@ -39,7 +39,8 @@ mod tests {
         let post = SemanticPredicate::True;
 
         // 1. Unsafe case: Precondition is True (no non-zero check on y)
-        let unsafe_triple = HoareTriple::new(SemanticPredicate::True, div_stmt.clone(), post.clone());
+        let unsafe_triple =
+            HoareTriple::new(SemanticPredicate::True, div_stmt.clone(), post.clone());
         let verdict_unsafe = SemanticSolver::verify_hoare_triple(&unsafe_triple);
         match verdict_unsafe {
             ProofVerdict::ViolationFound { counterexample, .. } => {
@@ -49,11 +50,8 @@ mod tests {
         }
 
         // 2. Safe case: Precondition is y > 0
-        let safe_triple = HoareTriple::new(
-            SemanticPredicate::Gt("y".to_string(), 0),
-            div_stmt,
-            post,
-        );
+        let safe_triple =
+            HoareTriple::new(SemanticPredicate::Gt("y".to_string(), 0), div_stmt, post);
         let verdict_safe = SemanticSolver::verify_hoare_triple(&safe_triple);
         assert_eq!(verdict_safe, ProofVerdict::ProvenSafe);
     }

@@ -60,13 +60,19 @@ pub extern "C" fn locus_compute_matrix(ptr: *const c_char, size: size_t) -> c_in
 
         let symbols = driver.extract_systems_symbols(code);
         assert!(!symbols.is_empty(), "Must extract symbols");
-        let fn_sym = symbols.iter().find(|s| s.name == "locus_compute_matrix").expect("Symbol found");
+        let fn_sym = symbols
+            .iter()
+            .find(|s| s.name == "locus_compute_matrix")
+            .expect("Symbol found");
         assert_eq!(fn_sym.kind, SystemsSymbolKind::Function);
         assert_eq!(fn_sym.visibility, SystemsSymbolVisibility::ExportedFfi);
         assert!(fn_sym.is_ffi_boundary);
 
         let cfg = driver.build_cfg(code);
-        assert!(cfg.blocks.len() >= 2, "CFG must contain basic blocks for branches and loops");
+        assert!(
+            cfg.blocks.len() >= 2,
+            "CFG must contain basic blocks for branches and loops"
+        );
         assert!(cfg.cyclomatic_complexity() >= 2);
     }
 
@@ -101,10 +107,18 @@ int process_node(const LocusNode* node, size_t count) {
         assert_eq!(reconstructed, code, "C CST must be 100% lossless");
 
         let symbols = driver.extract_systems_symbols(code);
-        assert!(symbols.iter().any(|s| s.kind == SystemsSymbolKind::IncludeDirective));
-        assert!(symbols.iter().any(|s| s.kind == SystemsSymbolKind::Macro && s.name == "BUFFER_CAPACITY"));
-        assert!(symbols.iter().any(|s| s.kind == SystemsSymbolKind::Typedef && s.name == "LocusNode"));
-        assert!(symbols.iter().any(|s| s.kind == SystemsSymbolKind::Function && s.name == "process_node"));
+        assert!(symbols
+            .iter()
+            .any(|s| s.kind == SystemsSymbolKind::IncludeDirective));
+        assert!(symbols
+            .iter()
+            .any(|s| s.kind == SystemsSymbolKind::Macro && s.name == "BUFFER_CAPACITY"));
+        assert!(symbols
+            .iter()
+            .any(|s| s.kind == SystemsSymbolKind::Typedef && s.name == "LocusNode"));
+        assert!(symbols
+            .iter()
+            .any(|s| s.kind == SystemsSymbolKind::Function && s.name == "process_node"));
     }
 
     #[test]
@@ -141,8 +155,12 @@ extern "C" {
         assert_eq!(reconstructed, code, "C++ CST must be 100% lossless");
 
         let symbols = driver.extract_systems_symbols(code);
-        assert!(symbols.iter().any(|s| s.kind == SystemsSymbolKind::Namespace && s.name == "locus"));
-        assert!(symbols.iter().any(|s| s.kind == SystemsSymbolKind::Class && s.name == "TensorBuffer"));
+        assert!(symbols
+            .iter()
+            .any(|s| s.kind == SystemsSymbolKind::Namespace && s.name == "locus"));
+        assert!(symbols
+            .iter()
+            .any(|s| s.kind == SystemsSymbolKind::Class && s.name == "TensorBuffer"));
     }
 
     #[test]
@@ -183,10 +201,18 @@ func main() {
         assert_eq!(reconstructed, code, "Go CST must be 100% lossless");
 
         let symbols = driver.extract_systems_symbols(code);
-        assert!(symbols.iter().any(|s| s.kind == SystemsSymbolKind::Package && s.name == "main"));
-        assert!(symbols.iter().any(|s| s.kind == SystemsSymbolKind::Interface && s.name == "SwarmManager"));
-        assert!(symbols.iter().any(|s| s.kind == SystemsSymbolKind::Struct && s.name == "NodeCluster"));
-        assert!(symbols.iter().any(|s| s.kind == SystemsSymbolKind::Function && s.name == "RunSwarmKernel" && s.is_ffi_boundary));
+        assert!(symbols
+            .iter()
+            .any(|s| s.kind == SystemsSymbolKind::Package && s.name == "main"));
+        assert!(symbols
+            .iter()
+            .any(|s| s.kind == SystemsSymbolKind::Interface && s.name == "SwarmManager"));
+        assert!(symbols
+            .iter()
+            .any(|s| s.kind == SystemsSymbolKind::Struct && s.name == "NodeCluster"));
+        assert!(symbols.iter().any(|s| s.kind == SystemsSymbolKind::Function
+            && s.name == "RunSwarmKernel"
+            && s.is_ffi_boundary));
     }
 
     #[test]
@@ -217,7 +243,10 @@ extern int calculate_checksum(const char* data, size_t len);
         }
 
         let report = tracker.verify_cross_language_compatibility();
-        assert!(report.is_compatible, "Cross-language FFI signatures must match 100%");
+        assert!(
+            report.is_compatible,
+            "Cross-language FFI signatures must match 100%"
+        );
         assert_eq!(report.matched_symbols.len(), 1);
         assert_eq!(report.matched_symbols[0].0, "calculate_checksum");
     }
@@ -250,9 +279,18 @@ extern double get_sensor_reading(int id);
         }
 
         let report = tracker.verify_cross_language_compatibility();
-        assert!(!report.is_compatible, "Mismatch between c_int and double must be detected");
+        assert!(
+            !report.is_compatible,
+            "Mismatch between c_int and double must be detected"
+        );
         assert!(!report.mismatches.is_empty(), "Mismatches must be detected");
-        assert!(report.mismatches.iter().any(|m| m.reason.contains("Return type") || m.reason.contains("return type") || m.reason.contains("double") || m.reason.contains("c_int")));
+        assert!(report
+            .mismatches
+            .iter()
+            .any(|m| m.reason.contains("Return type")
+                || m.reason.contains("return type")
+                || m.reason.contains("double")
+                || m.reason.contains("c_int")));
     }
 
     #[test]
@@ -284,8 +322,19 @@ pub fn compute_sum(values: &[i32]) -> i32 {
         let total_elapsed = start.elapsed();
         let avg_us = total_elapsed.as_micros() as f64 / iterations as f64;
 
-        println!("⚡ Average parsing + symbols + CFG latency: {:.3} µs", avg_us);
-        let budget = if cfg!(debug_assertions) { 1000.0 } else { 200.0 };
-        assert!(avg_us < budget, "Parsing and CFG generation must be fast (got {:.3} µs)", avg_us);
+        println!(
+            "⚡ Average parsing + symbols + CFG latency: {:.3} µs",
+            avg_us
+        );
+        let budget = if cfg!(debug_assertions) {
+            1000.0
+        } else {
+            200.0
+        };
+        assert!(
+            avg_us < budget,
+            "Parsing and CFG generation must be fast (got {:.3} µs)",
+            avg_us
+        );
     }
 }

@@ -43,13 +43,24 @@ impl fmt::Display for FfiAbi {
 pub enum FfiType {
     Void,
     Bool,
-    Int { bits: usize, signed: bool },
-    Float { bits: usize },
-    Pointer { is_const: bool, pointee: Box<FfiType> },
+    Int {
+        bits: usize,
+        signed: bool,
+    },
+    Float {
+        bits: usize,
+    },
+    Pointer {
+        is_const: bool,
+        pointee: Box<FfiType>,
+    },
     RawPointer,
     Struct(String),
     Enum(String),
-    Array { element: Box<FfiType>, len: Option<usize> },
+    Array {
+        element: Box<FfiType>,
+        len: Option<usize>,
+    },
     Custom(String),
 }
 
@@ -64,34 +75,64 @@ impl FfiType {
             return FfiType::Bool;
         }
         if t == "i8" || t == "c_char" || t == "c_schar" {
-            return FfiType::Int { bits: 8, signed: true };
+            return FfiType::Int {
+                bits: 8,
+                signed: true,
+            };
         }
         if t == "u8" || t == "c_uchar" {
-            return FfiType::Int { bits: 8, signed: false };
+            return FfiType::Int {
+                bits: 8,
+                signed: false,
+            };
         }
         if t == "i16" || t == "c_short" {
-            return FfiType::Int { bits: 16, signed: true };
+            return FfiType::Int {
+                bits: 16,
+                signed: true,
+            };
         }
         if t == "u16" || t == "c_ushort" {
-            return FfiType::Int { bits: 16, signed: false };
+            return FfiType::Int {
+                bits: 16,
+                signed: false,
+            };
         }
         if t == "i32" || t == "c_int" {
-            return FfiType::Int { bits: 32, signed: true };
+            return FfiType::Int {
+                bits: 32,
+                signed: true,
+            };
         }
         if t == "u32" || t == "c_uint" {
-            return FfiType::Int { bits: 32, signed: false };
+            return FfiType::Int {
+                bits: 32,
+                signed: false,
+            };
         }
         if t == "i64" || t == "c_longlong" || t == "int64_t" {
-            return FfiType::Int { bits: 64, signed: true };
+            return FfiType::Int {
+                bits: 64,
+                signed: true,
+            };
         }
         if t == "u64" || t == "c_ulonglong" || t == "uint64_t" {
-            return FfiType::Int { bits: 64, signed: false };
+            return FfiType::Int {
+                bits: 64,
+                signed: false,
+            };
         }
         if t == "isize" || t == "ssize_t" {
-            return FfiType::Int { bits: 64, signed: true };
+            return FfiType::Int {
+                bits: 64,
+                signed: true,
+            };
         }
         if t == "usize" || t == "size_t" {
-            return FfiType::Int { bits: 64, signed: false };
+            return FfiType::Int {
+                bits: 64,
+                signed: false,
+            };
         }
         if t == "f32" || t == "c_float" {
             return FfiType::Float { bits: 32 };
@@ -128,28 +169,52 @@ impl FfiType {
             return FfiType::Bool;
         }
         if t == "char" || t == "signed char" || t == "int8_t" {
-            return FfiType::Int { bits: 8, signed: true };
+            return FfiType::Int {
+                bits: 8,
+                signed: true,
+            };
         }
         if t == "unsigned char" || t == "uint8_t" || t == "uint8" {
-            return FfiType::Int { bits: 8, signed: false };
+            return FfiType::Int {
+                bits: 8,
+                signed: false,
+            };
         }
         if t == "short" || t == "short int" || t == "int16_t" {
-            return FfiType::Int { bits: 16, signed: true };
+            return FfiType::Int {
+                bits: 16,
+                signed: true,
+            };
         }
         if t == "unsigned short" || t == "uint16_t" {
-            return FfiType::Int { bits: 16, signed: false };
+            return FfiType::Int {
+                bits: 16,
+                signed: false,
+            };
         }
         if t == "int" || t == "signed int" || t == "int32_t" || t == "long" {
-            return FfiType::Int { bits: 32, signed: true };
+            return FfiType::Int {
+                bits: 32,
+                signed: true,
+            };
         }
         if t == "unsigned int" || t == "uint32_t" || t == "unsigned" || t == "unsigned long" {
-            return FfiType::Int { bits: 32, signed: false };
+            return FfiType::Int {
+                bits: 32,
+                signed: false,
+            };
         }
         if t == "long long" || t == "int64_t" || t == "ssize_t" {
-            return FfiType::Int { bits: 64, signed: true };
+            return FfiType::Int {
+                bits: 64,
+                signed: true,
+            };
         }
         if t == "unsigned long long" || t == "uint64_t" || t == "size_t" {
-            return FfiType::Int { bits: 64, signed: false };
+            return FfiType::Int {
+                bits: 64,
+                signed: false,
+            };
         }
         if t == "float" {
             return FfiType::Float { bits: 32 };
@@ -169,11 +234,12 @@ impl FfiType {
         }
         if let Some(inner) = t.strip_suffix('*') {
             let inner_trimmed = inner.trim();
-            let (is_const, pointee_str) = if let Some(after_const) = inner_trimmed.strip_prefix("const ") {
-                (true, after_const.trim())
-            } else {
-                (false, inner_trimmed)
-            };
+            let (is_const, pointee_str) =
+                if let Some(after_const) = inner_trimmed.strip_prefix("const ") {
+                    (true, after_const.trim())
+                } else {
+                    (false, inner_trimmed)
+                };
             return FfiType::Pointer {
                 is_const,
                 pointee: Box::new(Self::from_c(pointee_str)),
@@ -193,28 +259,52 @@ impl FfiType {
             return FfiType::Bool;
         }
         if t == "C.char" || t == "C.schar" || t == "int8" || t == "byte" {
-            return FfiType::Int { bits: 8, signed: true };
+            return FfiType::Int {
+                bits: 8,
+                signed: true,
+            };
         }
         if t == "C.uchar" || t == "uint8" {
-            return FfiType::Int { bits: 8, signed: false };
+            return FfiType::Int {
+                bits: 8,
+                signed: false,
+            };
         }
         if t == "C.short" || t == "int16" {
-            return FfiType::Int { bits: 16, signed: true };
+            return FfiType::Int {
+                bits: 16,
+                signed: true,
+            };
         }
         if t == "C.ushort" || t == "uint16" {
-            return FfiType::Int { bits: 16, signed: false };
+            return FfiType::Int {
+                bits: 16,
+                signed: false,
+            };
         }
         if t == "C.int" || t == "int32" || t == "int" {
-            return FfiType::Int { bits: 32, signed: true };
+            return FfiType::Int {
+                bits: 32,
+                signed: true,
+            };
         }
         if t == "C.uint" || t == "uint32" || t == "uint" {
-            return FfiType::Int { bits: 32, signed: false };
+            return FfiType::Int {
+                bits: 32,
+                signed: false,
+            };
         }
         if t == "C.longlong" || t == "int64" {
-            return FfiType::Int { bits: 64, signed: true };
+            return FfiType::Int {
+                bits: 64,
+                signed: true,
+            };
         }
         if t == "C.ulonglong" || t == "uint64" || t == "C.size_t" || t == "uintptr" {
-            return FfiType::Int { bits: 64, signed: false };
+            return FfiType::Int {
+                bits: 64,
+                signed: false,
+            };
         }
         if t == "C.float" || t == "float32" {
             return FfiType::Float { bits: 32 };
@@ -248,17 +338,17 @@ impl FfiType {
             (FfiType::Void, FfiType::Void) => true,
             (FfiType::Bool, FfiType::Bool) => true,
             (
-                FfiType::Int { bits: b1, signed: s1 },
-                FfiType::Int { bits: b2, signed: s2 },
+                FfiType::Int {
+                    bits: b1,
+                    signed: s1,
+                },
+                FfiType::Int {
+                    bits: b2,
+                    signed: s2,
+                },
             ) => b1 == b2 && s1 == s2,
-            (
-                FfiType::Float { bits: b1 },
-                FfiType::Float { bits: b2 },
-            ) => b1 == b2,
-            (
-                FfiType::Pointer { pointee: p1, .. },
-                FfiType::Pointer { pointee: p2, .. },
-            ) => {
+            (FfiType::Float { bits: b1 }, FfiType::Float { bits: b2 }) => b1 == b2,
+            (FfiType::Pointer { pointee: p1, .. }, FfiType::Pointer { pointee: p2, .. }) => {
                 if **p1 == FfiType::Void || **p2 == FfiType::Void {
                     true
                 } else {
@@ -358,11 +448,17 @@ impl FfiBoundaryTracker {
     }
 
     /// Verifies a single pair of exported and imported symbols for strict binary compatibility.
+    // Public API signature returns `FfiMismatch` by value to preserve compatibility with callers.
+    #[allow(clippy::result_large_err)]
     pub fn verify_pair(
         exported: &ExportedSymbol,
         imported: &ImportedSymbol,
     ) -> Result<(), FfiMismatch> {
-        if !exported.signature.return_type.is_layout_compatible(&imported.signature.return_type) {
+        if !exported
+            .signature
+            .return_type
+            .is_layout_compatible(&imported.signature.return_type)
+        {
             return Err(FfiMismatch {
                 symbol_name: exported.name.clone(),
                 exporter_lang: exported.language.clone(),

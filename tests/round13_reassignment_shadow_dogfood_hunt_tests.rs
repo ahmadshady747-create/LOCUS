@@ -26,7 +26,8 @@ pub fn f(mut xs: &[i32], ys: &[i32]) -> i32 {
     );
 
     // Python reassignment invalidates prior truthiness guard
-    let py_reassign = "def f(xs, ys):\n    if xs:\n        xs = ys\n        return xs[0]\n    return 0\n";
+    let py_reassign =
+        "def f(xs, ys):\n    if xs:\n        xs = ys\n        return xs[0]\n    return 0\n";
     assert_eq!(
         AstGuard::verify(py_reassign).violation,
         Some(ViolationKind::ArrayOutOfBounds),
@@ -34,7 +35,8 @@ pub fn f(mut xs: &[i32], ys: &[i32]) -> i32 {
     );
 
     // JS reassignment invalidates prior length guard
-    let js_reassign = "function f(xs, ys) { if (xs.length > 0) { xs = ys; return xs[0]; } return 0; }";
+    let js_reassign =
+        "function f(xs, ys) { if (xs.length > 0) { xs = ys; return xs[0]; } return 0; }";
     assert_eq!(
         AstGuard::verify(js_reassign).violation,
         Some(ViolationKind::ArrayOutOfBounds),
@@ -141,7 +143,8 @@ pub fn f(xs: &[i32], ys: &[i32]) -> i32 {
     );
 
     // JS `const xs = ys;` shadowing
-    let js_shadow = "function f(xs, ys) { if (xs.length > 0) { const xs = ys; return xs[0]; } return 0; }";
+    let js_shadow =
+        "function f(xs, ys) { if (xs.length > 0) { const xs = ys; return xs[0]; } return 0; }";
     assert_eq!(
         AstGuard::verify(js_shadow).violation,
         Some(ViolationKind::ArrayOutOfBounds),
@@ -380,7 +383,8 @@ fn test_round13_hunt_nested_py_early_return_and_js_py_mutations() {
     );
 
     // Hunt 2: JS arbitrary array length reassignment (`xs.length = n`)
-    let js_len_reassign = "function f(xs, n) { if (xs.length > 0) { xs.length = n; return xs[0]; } return 0; }";
+    let js_len_reassign =
+        "function f(xs, n) { if (xs.length > 0) { xs.length = n; return xs[0]; } return 0; }";
     assert_eq!(
         AstGuard::verify(js_len_reassign).violation,
         Some(ViolationKind::ArrayOutOfBounds),
@@ -393,7 +397,8 @@ fn test_round13_hunt_nested_py_early_return_and_js_py_mutations() {
         AstGuard::verify(py_del).violation,
         Some(ViolationKind::ArrayOutOfBounds)
     );
-    let py_slice_clear = "def f(xs):\n    if xs:\n        xs[:] = []\n        return xs[0]\n    return 0\n";
+    let py_slice_clear =
+        "def f(xs):\n    if xs:\n        xs[:] = []\n        return xs[0]\n    return 0\n";
     assert_eq!(
         AstGuard::verify(py_slice_clear).violation,
         Some(ViolationKind::ArrayOutOfBounds)

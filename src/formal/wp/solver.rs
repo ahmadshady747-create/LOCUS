@@ -6,9 +6,7 @@
 #![forbid(unsafe_code)]
 
 use crate::formal::wp::calculus::WeakestPreconditionEngine;
-use crate::formal::wp::types::{
-    HoareTriple, ProofVerdict, SemanticPredicate,
-};
+use crate::formal::wp::types::{HoareTriple, ProofVerdict, SemanticPredicate};
 
 pub struct SemanticSolver;
 
@@ -101,7 +99,8 @@ impl SemanticSolver {
             ProofVerdict::ProvenSafe
         } else {
             // Synthesize concrete counterexample
-            let counterexample = Self::synthesize_counterexample(&triple.precondition, &simplified_wp);
+            let counterexample =
+                Self::synthesize_counterexample(&triple.precondition, &simplified_wp);
             ProofVerdict::ViolationFound {
                 counterexample,
                 failed_predicate: simplified_wp,
@@ -114,7 +113,10 @@ impl SemanticSolver {
         let p_simp = Self::simplify(p);
         let q_simp = Self::simplify(q);
 
-        if p_simp == q_simp || q_simp == SemanticPredicate::True || p_simp == SemanticPredicate::False {
+        if p_simp == q_simp
+            || q_simp == SemanticPredicate::True
+            || p_simp == SemanticPredicate::False
+        {
             return true;
         }
 

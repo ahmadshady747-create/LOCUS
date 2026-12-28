@@ -5,8 +5,8 @@
 
 #![forbid(unsafe_code)]
 
-use std::sync::LazyLock;
 use regex::Regex;
+use std::sync::LazyLock;
 
 use crate::cst::green::{GreenNode, GreenNodeBuilder, SyntaxKind, TextRange, TextSize};
 use crate::cst::lexer::tokenize;
@@ -114,7 +114,8 @@ impl GoCstDriver {
                     builder.finish_node();
                     in_decl = false;
                 }
-            } else if kind == SyntaxKind::Newline && brace_depth == 0 && paren_depth == 0 && in_decl {
+            } else if kind == SyntaxKind::Newline && brace_depth == 0 && paren_depth == 0 && in_decl
+            {
                 builder.finish_node();
                 in_decl = false;
             }
@@ -151,13 +152,17 @@ impl GoCstDriver {
             let tok_len = text.len() as u32;
 
             if kind == SyntaxKind::LineComment && text.starts_with("//export") {
-                let export_name = text.strip_prefix("//export").unwrap_or("").trim().to_string();
+                let export_name = text
+                    .strip_prefix("//export")
+                    .unwrap_or("")
+                    .trim()
+                    .to_string();
                 has_cgo_export = Some(export_name);
             } else if kind == SyntaxKind::PackageKw {
                 let mut name = String::new();
-                for k in (i + 1)..len.min(i + 4) {
-                    if tokens[k].0 == SyntaxKind::Ident {
-                        name = tokens[k].1.to_string();
+                for &(tk, tt) in &tokens[(i + 1)..len.min(i + 4)] {
+                    if tk == SyntaxKind::Ident {
+                        name = tt.to_string();
                         break;
                     }
                 }
@@ -177,12 +182,12 @@ impl GoCstDriver {
                 let mut is_interface = false;
                 let mut is_struct = false;
 
-                for k in (i + 1)..len.min(i + 6) {
-                    if tokens[k].0 == SyntaxKind::Ident && type_name.is_empty() {
-                        type_name = tokens[k].1.to_string();
-                    } else if tokens[k].0 == SyntaxKind::InterfaceKw {
+                for &(tk, tt) in &tokens[(i + 1)..len.min(i + 6)] {
+                    if tk == SyntaxKind::Ident && type_name.is_empty() {
+                        type_name = tt.to_string();
+                    } else if tk == SyntaxKind::InterfaceKw {
                         is_interface = true;
-                    } else if tokens[k].0 == SyntaxKind::StructKw {
+                    } else if tk == SyntaxKind::StructKw {
                         is_struct = true;
                     }
                 }
@@ -196,7 +201,11 @@ impl GoCstDriver {
                         SystemsSymbolKind::TypeAlias
                     };
 
-                    let is_public = type_name.chars().next().map(|c| c.is_uppercase()).unwrap_or(false);
+                    let is_public = type_name
+                        .chars()
+                        .next()
+                        .map(|c| c.is_uppercase())
+                        .unwrap_or(false);
                     let visibility = if is_public {
                         SystemsVisibility::Public
                     } else {
@@ -245,7 +254,11 @@ impl GoCstDriver {
 
                 if !fn_name.is_empty() {
                     let is_cgo = has_cgo_export.take().is_some();
-                    let is_public = fn_name.chars().next().map(|c| c.is_uppercase()).unwrap_or(false);
+                    let is_public = fn_name
+                        .chars()
+                        .next()
+                        .map(|c| c.is_uppercase())
+                        .unwrap_or(false);
                     let visibility = if is_cgo {
                         SystemsVisibility::ExportedFfi
                     } else if is_public {
@@ -267,7 +280,8 @@ impl GoCstDriver {
                         visibility,
                         format!("func {}()", fn_name),
                         TextRange::new(offset, offset + tok_len),
-                    ).with_ffi(is_cgo);
+                    )
+                    .with_ffi(is_cgo);
 
                     symbols.push(sym);
                 }
@@ -286,7 +300,10 @@ impl GoCstDriver {
     }
 
     /// Extracts FFI exported and imported boundaries for Go (cgo).
-    pub fn extract_ffi_boundaries(&self, source: &str) -> (Vec<ExportedSymbol>, Vec<ImportedSymbol>) {
+    pub fn extract_ffi_boundaries(
+        &self,
+        source: &str,
+    ) -> (Vec<ExportedSymbol>, Vec<ImportedSymbol>) {
         let tokens = tokenize(source);
         let mut exported = Vec::new();
         let mut imported = Vec::new();
@@ -301,16 +318,21 @@ impl GoCstDriver {
             let tok_len = text.len() as u32;
 
             if kind == SyntaxKind::LineComment && text.starts_with("//export") {
-                let exp = text.strip_prefix("//export").unwrap_or("").trim().to_string();
+                let exp = text
+                    .strip_prefix("//export")
+                    .unwrap_or("")
+                    .trim()
+                    .to_string();
                 current_cgo_export = Some(exp);
             } else if kind == SyntaxKind::FuncKw {
                 if let Some(export_link_name) = current_cgo_export.take() {
                     let mut fn_name = String::new();
                     let mut paren_idx = i;
-                    for k in (i + 1)..len.min(i + 6) {
-                        if tokens[k].0 == SyntaxKind::Ident {
-                            fn_name = tokens[k].1.to_string();
-                            paren_idx = k + 1;
+                    for (offset_k, &(tk, tt)) in tokens[(i + 1)..len.min(i + 6)].iter().enumerate()
+                    {
+                        if tk == SyntaxKind::Ident {
+                            fn_name = tt.to_string();
+                            paren_idx = i + 1 + offset_k + 1;
                             break;
                         }
                     }
@@ -356,7 +378,10 @@ impl GoCstDriver {
                         let mut return_type = FfiType::Void;
                         let mut ret_tokens = Vec::new();
                         let mut r_idx = p_idx + 1;
-                        while r_idx < len && tokens[r_idx].0 != SyntaxKind::OpenBrace && tokens[r_idx].0 != SyntaxKind::Newline {
+                        while r_idx < len
+                            && tokens[r_idx].0 != SyntaxKind::OpenBrace
+                            && tokens[r_idx].0 != SyntaxKind::Newline
+                        {
                             if !tokens[r_idx].0.is_trivia() {
                                 ret_tokens.push(tokens[r_idx].1);
                             }
@@ -383,9 +408,18 @@ impl GoCstDriver {
                         });
                     }
                 }
-            } else if kind == SyntaxKind::Ident && text == "C" && i + 2 < len && tokens[i + 1].0 == SyntaxKind::Dot && tokens[i + 2].0 == SyntaxKind::Ident {
+            } else if kind == SyntaxKind::Ident
+                && text == "C"
+                && i + 2 < len
+                && tokens[i + 1].0 == SyntaxKind::Dot
+                && tokens[i + 2].0 == SyntaxKind::Ident
+            {
                 let c_func_name = tokens[i + 2].1.to_string();
-                if c_func_name != "int" && c_func_name != "char" && c_func_name != "CString" && c_func_name != "free" {
+                if c_func_name != "int"
+                    && c_func_name != "char"
+                    && c_func_name != "CString"
+                    && c_func_name != "free"
+                {
                     imported.push(ImportedSymbol {
                         name: c_func_name.clone(),
                         link_name: c_func_name,
@@ -433,7 +467,12 @@ impl UniversalCstDriver for GoCstDriver {
                     .unwrap_or(full.as_str())
                     .trim()
                     .to_string();
-                let is_pub = name.as_str().chars().next().map(|c| c.is_uppercase()).unwrap_or(false);
+                let is_pub = name
+                    .as_str()
+                    .chars()
+                    .next()
+                    .map(|c| c.is_uppercase())
+                    .unwrap_or(false);
                 symbols.push(ResolvedSymbol {
                     name: name.as_str().to_string(),
                     kind: SymbolKind::Function,
@@ -455,7 +494,12 @@ impl UniversalCstDriver for GoCstDriver {
                     .unwrap_or(full.as_str())
                     .trim()
                     .to_string();
-                let is_pub = name.as_str().chars().next().map(|c| c.is_uppercase()).unwrap_or(false);
+                let is_pub = name
+                    .as_str()
+                    .chars()
+                    .next()
+                    .map(|c| c.is_uppercase())
+                    .unwrap_or(false);
                 symbols.push(ResolvedSymbol {
                     name: name.as_str().to_string(),
                     kind: SymbolKind::Struct,

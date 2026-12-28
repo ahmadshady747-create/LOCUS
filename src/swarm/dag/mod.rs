@@ -102,8 +102,8 @@ mod tests {
             vec!["src/".to_string()],
             ArchitecturalPattern::Hexagonal,
         );
-        let dag = SwarmDagPlanner::plan_from_contract(&contract, "TopoApp")
-            .expect("Planning succeeds");
+        let dag =
+            SwarmDagPlanner::plan_from_contract(&contract, "TopoApp").expect("Planning succeeds");
 
         let mut level_map = std::collections::HashMap::new();
         for (lvl_idx, level) in dag.execution_levels.iter().enumerate() {
@@ -133,18 +133,53 @@ mod tests {
     fn test_subtree_conflict_partitioning_defers_overlapping_files() {
         let id_0 = TaskId::new("TaskInit", 0);
 
-        let task_0 = SwarmTaskNode::new("TaskInit", 0, "Root", AgentRole::SystemArchitect, TaskPriority::CriticalPath, vec!["root.rs".to_string()], vec![], vec![]);
+        let task_0 = SwarmTaskNode::new(
+            "TaskInit",
+            0,
+            "Root",
+            AgentRole::SystemArchitect,
+            TaskPriority::CriticalPath,
+            vec!["root.rs".to_string()],
+            vec![],
+            vec![],
+        );
         // Both task 1 and task 2 depend on task 0 and target the EXACT SAME FILE
-        let task_1 = SwarmTaskNode::new("TaskWorker1", 1, "Edit Shared", AgentRole::BackendEngineer, TaskPriority::High, vec!["shared_state.rs".to_string()], vec![], vec![id_0]);
-        let task_2 = SwarmTaskNode::new("TaskWorker2", 2, "Edit Shared Also", AgentRole::BackendEngineer, TaskPriority::Normal, vec!["shared_state.rs".to_string()], vec![], vec![id_0]);
+        let task_1 = SwarmTaskNode::new(
+            "TaskWorker1",
+            1,
+            "Edit Shared",
+            AgentRole::BackendEngineer,
+            TaskPriority::High,
+            vec!["shared_state.rs".to_string()],
+            vec![],
+            vec![id_0],
+        );
+        let task_2 = SwarmTaskNode::new(
+            "TaskWorker2",
+            2,
+            "Edit Shared Also",
+            AgentRole::BackendEngineer,
+            TaskPriority::Normal,
+            vec!["shared_state.rs".to_string()],
+            vec![],
+            vec![id_0],
+        );
 
-        let mut dag = SwarmDagPlanner::build_dag("Conflict Test", vec![task_0, task_1, task_2]).unwrap();
+        let mut dag =
+            SwarmDagPlanner::build_dag("Conflict Test", vec![task_0, task_1, task_2]).unwrap();
         assert_eq!(dag.execution_levels.len(), 2);
-        assert_eq!(dag.execution_levels[1].len(), 2, "Initially, both worker tasks sit in level 1");
+        assert_eq!(
+            dag.execution_levels[1].len(),
+            2,
+            "Initially, both worker tasks sit in level 1"
+        );
 
         // Run partitioner
         let conflicts = SubtreeConflictPartitioner::partition_conflicts(&mut dag).unwrap();
-        assert_eq!(conflicts, 1, "Must detect and resolve exactly 1 file conflict");
+        assert_eq!(
+            conflicts, 1,
+            "Must detect and resolve exactly 1 file conflict"
+        );
 
         // Now dag must have 3 levels, and level 1 & level 2 each have only 1 task
         assert_eq!(dag.execution_levels.len(), 3);
@@ -171,7 +206,11 @@ mod tests {
         let elapsed = start.elapsed();
         let avg_us = elapsed.as_micros() as f64 / 100.0;
 
-        let budget = if cfg!(debug_assertions) { 1000.0 } else { 100.0 };
+        let budget = if cfg!(debug_assertions) {
+            1000.0
+        } else {
+            100.0
+        };
         assert!(
             avg_us < budget,
             "DAG planning, topological sort, and conflict partitioning must complete rapidly (took: {:.2}µs, budget: {:.2}µs)",

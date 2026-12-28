@@ -45,7 +45,10 @@ fn test_guard_div_by_zero_multibyte_utf8_no_panic() {
     // Previously panicked when m.end() + 60 landed inside a multi-byte UTF-8 character
     // in a file without a trailing semicolon.
     let emoji_pad = "🦀".repeat(25);
-    let code = format!("def ratio(a, b):\n    if b:\n        return a / b  # {}\n", emoji_pad);
+    let code = format!(
+        "def ratio(a, b):\n    if b:\n        return a / b  # {}\n",
+        emoji_pad
+    );
     let report = AstGuard::verify(&code);
     assert!(
         report.passed,
@@ -184,7 +187,23 @@ fn test_lease_renew_rejects_expired_lease() {
 
 #[test]
 fn test_transaction_rejects_double_commit_and_post_commit_rollback() {
-    let tmp_dir = std::env::temp_dir().join("locus_round3_tx_test");
+    struct TempDirGuard(std::path::PathBuf);
+    impl Drop for TempDirGuard {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let tmp_dir = std::path::PathBuf::from(format!(
+        "target/test_tmp/locus_round3_tx_test_{}_{}",
+        std::process::id(),
+        nanos
+    ));
+    let _guard = TempDirGuard(tmp_dir.clone());
     let _ = fs::create_dir_all(&tmp_dir);
     let file_path = tmp_dir.join("tx_safe.rs");
     let path_str = file_path.to_str().unwrap();
@@ -205,9 +224,6 @@ fn test_transaction_rejects_double_commit_and_post_commit_rollback() {
     let rb = tx.rollback();
     assert!(!rb.passed_verification);
     assert_eq!(tx.status, TransactionStatus::Committed);
-
-    let _ = fs::remove_file(&file_path);
-    let _ = fs::remove_dir(&tmp_dir);
 }
 
 // =========================================================================
@@ -222,7 +238,8 @@ fn test_mcp_json_rpc_error_codes_compliance() {
     assert_eq!(parse_err["error"]["code"], -32700);
 
     // 2. Valid JSON but non-object -> -32600 Invalid Request
-    let non_obj: Value = serde_json::from_str(&handle_json_rpc_message("[1, 2, 3]").unwrap()).unwrap();
+    let non_obj: Value =
+        serde_json::from_str(&handle_json_rpc_message("[1, 2, 3]").unwrap()).unwrap();
     assert_eq!(non_obj["error"]["code"], -32600);
 
     // 3. Wrong jsonrpc version -> -32600 Invalid Request
@@ -302,7 +319,11 @@ fn test_rust_and_js_real_violations_still_caught() {
     let js_proto = "function merge(target, source, key) { target[key] = source[key]; }\n";
     let r2 = RuleRunner::verify_all(js_proto);
     assert!(
-        !r2.passed && r2.violations.iter().any(|v| v.contains("PROTOTYPE_POLLUTION")),
+        !r2.passed
+            && r2
+                .violations
+                .iter()
+                .any(|v| v.contains("PROTOTYPE_POLLUTION")),
         "JS target[key] = source[key] must still trigger PrototypePollution: {:?}",
         r2.violations
     );

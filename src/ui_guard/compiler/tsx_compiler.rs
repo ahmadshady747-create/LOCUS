@@ -123,7 +123,8 @@ impl TsxUiCompiler {
 
         match element.role {
             VisualRole::HeroCard => {
-                let tailwind_classes = Self::tokens_to_tailwind(&element.layout, &element.tokens, "card");
+                let tailwind_classes =
+                    Self::tokens_to_tailwind(&element.layout, &element.tokens, "card");
                 let mut out = format!("{}<article className=\"{}\">\n", pad, tailwind_classes);
                 if !element.children.is_empty() {
                     for child in &element.children {
@@ -131,13 +132,17 @@ impl TsxUiCompiler {
                         out.push('\n');
                     }
                 } else if let Some(ref lbl) = element.label {
-                    out.push_str(&format!("{}  <h3 className=\"text-lg font-bold\">{}</h3>\n", pad, lbl));
+                    out.push_str(&format!(
+                        "{}  <h3 className=\"text-lg font-bold\">{}</h3>\n",
+                        pad, lbl
+                    ));
                 }
                 out.push_str(&format!("{}</article>", pad));
                 out
             }
             VisualRole::ActionButton => {
-                let tailwind_classes = Self::tokens_to_tailwind(&element.layout, &element.tokens, "button");
+                let tailwind_classes =
+                    Self::tokens_to_tailwind(&element.layout, &element.tokens, "button");
                 let label_text = element.label.as_deref().unwrap_or("Submit");
                 format!(
                     "{}<button type=\"button\" className=\"{}\">\n{}  {}\n{}</button>",
@@ -146,7 +151,8 @@ impl TsxUiCompiler {
             }
             VisualRole::FormInput => {
                 let label_text = element.label.as_deref().unwrap_or("Input Field");
-                let tailwind_classes = Self::tokens_to_tailwind(&element.layout, &element.tokens, "input");
+                let tailwind_classes =
+                    Self::tokens_to_tailwind(&element.layout, &element.tokens, "input");
                 format!(
                     "{}<div className=\"flex flex-col gap-1.5 w-full\">\n{}  <label className=\"text-xs font-semibold text-slate-300\">{}</label>\n{}  <input type=\"text\" placeholder=\"{}\" className=\"{}\" />\n{}</div>",
                     pad, pad, label_text, pad, label_text, tailwind_classes, pad
@@ -160,7 +166,8 @@ impl TsxUiCompiler {
                 )
             }
             VisualRole::AppHeader => {
-                let tailwind_classes = Self::tokens_to_tailwind(&element.layout, &element.tokens, "header");
+                let tailwind_classes =
+                    Self::tokens_to_tailwind(&element.layout, &element.tokens, "header");
                 let label_text = element.label.as_deref().unwrap_or("App Header");
                 format!(
                     "{}<header className=\"{}\">\n{}  <h1 className=\"text-xl font-bold text-slate-100\">{}</h1>\n{}</header>",
@@ -168,7 +175,8 @@ impl TsxUiCompiler {
                 )
             }
             VisualRole::NavigationBar => {
-                let tailwind_classes = Self::tokens_to_tailwind(&element.layout, &element.tokens, "nav");
+                let tailwind_classes =
+                    Self::tokens_to_tailwind(&element.layout, &element.tokens, "nav");
                 let mut out = format!("{}<nav className=\"{}\">\n", pad, tailwind_classes);
                 if !element.children.is_empty() {
                     for child in &element.children {
@@ -180,11 +188,15 @@ impl TsxUiCompiler {
                 out
             }
             VisualRole::DataList => {
-                let tailwind_classes = Self::tokens_to_tailwind(&element.layout, &element.tokens, "list");
+                let tailwind_classes =
+                    Self::tokens_to_tailwind(&element.layout, &element.tokens, "list");
                 if !element.children.is_empty() {
                     let mut out = format!("{}<ul className=\"{}\">\n", pad, tailwind_classes);
                     for (idx, child) in element.children.iter().enumerate() {
-                        out.push_str(&format!("{}  <li key=\"item_{}\" className=\"list-none\">\n", pad, idx));
+                        out.push_str(&format!(
+                            "{}  <li key=\"item_{}\" className=\"list-none\">\n",
+                            pad, idx
+                        ));
                         out.push_str(&self.compile_element(child, indent_level + 2));
                         out.push_str(&format!("\n{}  </li>\n", pad));
                     }
@@ -196,7 +208,8 @@ impl TsxUiCompiler {
             }
             _ => {
                 // Generic layout block / div
-                let tailwind_classes = Self::tokens_to_tailwind(&element.layout, &element.tokens, "container");
+                let tailwind_classes =
+                    Self::tokens_to_tailwind(&element.layout, &element.tokens, "container");
                 if !element.children.is_empty() {
                     let mut out = format!("{}<div className=\"{}\">\n", pad, tailwind_classes);
                     for child in &element.children {
@@ -293,7 +306,9 @@ impl TsxUiCompiler {
                 classes.push("px-3 py-2 text-sm bg-slate-900/50 border border-slate-700 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500");
             }
             "card" => {
-                classes.push("bg-slate-900/80 border border-slate-800 backdrop-blur-sm text-slate-100");
+                classes.push(
+                    "bg-slate-900/80 border border-slate-800 backdrop-blur-sm text-slate-100",
+                );
             }
             "header" => {
                 classes.push("w-full border-b border-slate-800 bg-slate-900/60 backdrop-blur-md");

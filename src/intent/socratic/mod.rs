@@ -88,7 +88,7 @@ mod tests {
     #[test]
     fn test_entropy_evaluation_sub_millisecond_latency() {
         let prompt = "Create struct TokenBucket in src/ratelimit.rs with capacity: u32 and rate: f64. Implement acquire(&mut self) -> bool with mutex concurrency guards";
-        
+
         // Warm up regex LazyLock caches
         let _ = AmbiguityEntropyCalculator::evaluate(prompt, None, None, None);
 

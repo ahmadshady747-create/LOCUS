@@ -107,7 +107,8 @@ fn test_severity_tiers_strict_balanced_advisory() {
     let oob_only = "pub fn first(xs: &[i32]) -> i32 { xs[0] }\n";
 
     // Strict blocks ARRAY_OOB
-    let strict = RuleRunner::verify_with_policy(oob_only, RuleMask::ALL_RULES, &GatePolicy::strict());
+    let strict =
+        RuleRunner::verify_with_policy(oob_only, RuleMask::ALL_RULES, &GatePolicy::strict());
     assert!(!strict.passed);
     assert_eq!(strict.profile, GateProfile::Strict);
     assert_eq!(strict.blocking_violations.len(), 1);

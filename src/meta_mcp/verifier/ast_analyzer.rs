@@ -50,38 +50,36 @@ impl ToolAstAnalyzer {
             }
 
             // 2. Unauthorized Disk & Filesystem Write Guard
-            if !has_write_cap {
-                if trimmed.contains("std::fs::write")
+            if !has_write_cap
+                && (trimmed.contains("std::fs::write")
                     || trimmed.contains("std::fs::remove_file")
                     || trimmed.contains("std::fs::create_dir")
                     || trimmed.contains("File::create")
-                    || trimmed.contains("OpenOptions::new().write")
-                {
-                    violations.push(SecurityViolation::new(
-                        SecurityViolationKind::UnauthorizedFileAccess,
-                        "ArbitraryFileWrite",
-                        line_no,
-                        "Tool attempts filesystem write operations without declaring 'WriteWorkspace' capability.",
-                        "Request 'WriteWorkspace' capability or route mutations through the transactional WorkspaceTransaction buffer.",
-                    ));
-                }
+                    || trimmed.contains("OpenOptions::new().write"))
+            {
+                violations.push(SecurityViolation::new(
+                    SecurityViolationKind::UnauthorizedFileAccess,
+                    "ArbitraryFileWrite",
+                    line_no,
+                    "Tool attempts filesystem write operations without declaring 'WriteWorkspace' capability.",
+                    "Request 'WriteWorkspace' capability or route mutations through the transactional WorkspaceTransaction buffer.",
+                ));
             }
 
             // 3. Unauthorized Network Access Guard
-            if !has_net_cap {
-                if trimmed.contains("std::net::TcpStream")
+            if !has_net_cap
+                && (trimmed.contains("std::net::TcpStream")
                     || trimmed.contains("std::net::UdpSocket")
                     || trimmed.contains("reqwest::")
-                    || trimmed.contains("hyper::Client")
-                {
-                    violations.push(SecurityViolation::new(
-                        SecurityViolationKind::CapabilityMismatch,
-                        "NetworkSocketInvocation",
-                        line_no,
-                        "Tool attempts network socket connection without declaring 'NetworkRestricted' capability.",
-                        "Request 'NetworkRestricted' capability or use local AST query engines.",
-                    ));
-                }
+                    || trimmed.contains("hyper::Client"))
+            {
+                violations.push(SecurityViolation::new(
+                    SecurityViolationKind::CapabilityMismatch,
+                    "NetworkSocketInvocation",
+                    line_no,
+                    "Tool attempts network socket connection without declaring 'NetworkRestricted' capability.",
+                    "Request 'NetworkRestricted' capability or use local AST query engines.",
+                ));
             }
 
             // 4. Infinite / Unbounded Loop Guard

@@ -191,7 +191,12 @@ pub struct VisualElement {
 
 impl VisualElement {
     /// Creates a leaf visual element without children.
-    pub fn leaf(id: impl Into<String>, role: VisualRole, label: Option<String>, tokens: DesignTokens) -> Self {
+    pub fn leaf(
+        id: impl Into<String>,
+        role: VisualRole,
+        label: Option<String>,
+        tokens: DesignTokens,
+    ) -> Self {
         Self {
             id: id.into(),
             role,

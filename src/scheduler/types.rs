@@ -89,9 +89,10 @@ pub struct TaskRouteDecision {
 // ---------------------------------------------------------------------------
 
 /// Standard display refresh rate pacing targets.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum FramePacingMode {
     /// 60 FPS target (16.6ms budget, 14.2ms throttle threshold).
+    #[default]
     Pacing60Fps,
     /// 185 FPS high-refresh target (5.4ms budget, 4.8ms throttle threshold).
     Pacing185Fps,
@@ -122,12 +123,6 @@ impl FramePacingMode {
                 ..
             } => *throttle_threshold_us,
         }
-    }
-}
-
-impl Default for FramePacingMode {
-    fn default() -> Self {
-        Self::Pacing60Fps
     }
 }
 

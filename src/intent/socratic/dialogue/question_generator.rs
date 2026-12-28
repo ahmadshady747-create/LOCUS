@@ -43,7 +43,9 @@ impl SocraticQuestionGenerator {
                 || e.kind == EdgeCaseKind::NullabilityBoundaryGap
                 || e.kind == EdgeCaseKind::ConcurrencyGap
         }) {
-            questions.push(self.generate_error_and_resilience_question(&report.intent, edge_violation.kind));
+            questions.push(
+                self.generate_error_and_resilience_question(&report.intent, edge_violation.kind),
+            );
         }
 
         // 2. Check for Data Layer / State Flow Ambiguity
@@ -153,7 +155,8 @@ impl SocraticQuestionGenerator {
             },
         ];
 
-        self.taste_engine.rank_and_designate_recommendation(&mut choices);
+        self.taste_engine
+            .rank_and_designate_recommendation(&mut choices);
         let recommended_id = choices.first().map(|c| c.id.clone()).unwrap_or_default();
 
         SocraticQuestion {
@@ -212,12 +215,16 @@ impl SocraticQuestionGenerator {
             },
         ];
 
-        self.taste_engine.rank_and_designate_recommendation(&mut choices);
+        self.taste_engine
+            .rank_and_designate_recommendation(&mut choices);
         let recommended_id = choices.first().map(|c| c.id.clone()).unwrap_or_default();
 
         SocraticQuestion {
             id: "sq_data_storage_layout".to_string(),
-            prompt_context: format!("Data architecture & state flow strategy for: {}", prompt_context),
+            prompt_context: format!(
+                "Data architecture & state flow strategy for: {}",
+                prompt_context
+            ),
             ambiguity_source: "Data Storage & State Mutation Strategy".to_string(),
             choices,
             recommended_choice_id: recommended_id,
@@ -271,12 +278,16 @@ impl SocraticQuestionGenerator {
             },
         ];
 
-        self.taste_engine.rank_and_designate_recommendation(&mut choices);
+        self.taste_engine
+            .rank_and_designate_recommendation(&mut choices);
         let recommended_id = choices.first().map(|c| c.id.clone()).unwrap_or_default();
 
         SocraticQuestion {
             id: "sq_api_communication_pattern".to_string(),
-            prompt_context: format!("Inter-module API & trait boundaries for: {}", prompt_context),
+            prompt_context: format!(
+                "Inter-module API & trait boundaries for: {}",
+                prompt_context
+            ),
             ambiguity_source: "Communication Protocol & API Architecture".to_string(),
             choices,
             recommended_choice_id: recommended_id,
@@ -330,7 +341,8 @@ impl SocraticQuestionGenerator {
             },
         ];
 
-        self.taste_engine.rank_and_designate_recommendation(&mut choices);
+        self.taste_engine
+            .rank_and_designate_recommendation(&mut choices);
         let recommended_id = choices.first().map(|c| c.id.clone()).unwrap_or_default();
 
         SocraticQuestion {
@@ -356,39 +368,53 @@ impl SocraticQuestionGenerator {
         match choice.pattern {
             ArchitecturalPattern::CleanArchitecture => {
                 contract_hints.push("Enforce decoupled domain use-case boundary".to_string());
-                contract_hints.push("Return Result<T, DomainError> with non-panicking variants".to_string());
+                contract_hints
+                    .push("Return Result<T, DomainError> with non-panicking variants".to_string());
                 enforced_invariants.push("Zero panic unwrap on domain operations".to_string());
-                enforced_invariants.push("Domain entities must not depend on concrete IO drivers".to_string());
+                enforced_invariants
+                    .push("Domain entities must not depend on concrete IO drivers".to_string());
             }
             ArchitecturalPattern::Hexagonal => {
-                contract_hints.push("Expose storage and driver traits in ports definition".to_string());
+                contract_hints
+                    .push("Expose storage and driver traits in ports definition".to_string());
                 contract_hints.push("Inject driver dependencies via Arc<dyn Trait>".to_string());
-                enforced_invariants.push("100% trait decoupling for external infrastructure".to_string());
-                enforced_invariants.push("Deterministic delimiter balance across port adapters".to_string());
+                enforced_invariants
+                    .push("100% trait decoupling for external infrastructure".to_string());
+                enforced_invariants
+                    .push("Deterministic delimiter balance across port adapters".to_string());
             }
             ArchitecturalPattern::DataOriented => {
                 contract_hints.push("Use contiguous slice buffers &[T] and &mut [T]".to_string());
                 contract_hints.push("Zero heap allocation in hot processing loops".to_string());
-                enforced_invariants.push("All buffer slices must be bounds-checked without panic".to_string());
+                enforced_invariants
+                    .push("All buffer slices must be bounds-checked without panic".to_string());
                 enforced_invariants.push("Zero memory leaks on arena deallocation".to_string());
             }
             ArchitecturalPattern::ActorMesh => {
-                contract_hints.push("Encapsulate state inside dedicated worker channel loop".to_string());
-                contract_hints.push("Communicate exclusively via immutable message structs".to_string());
-                enforced_invariants.push("Never hold mutex locks across await boundaries".to_string());
-                enforced_invariants.push("Bounded message channels to prevent queue deadlocks".to_string());
+                contract_hints
+                    .push("Encapsulate state inside dedicated worker channel loop".to_string());
+                contract_hints
+                    .push("Communicate exclusively via immutable message structs".to_string());
+                enforced_invariants
+                    .push("Never hold mutex locks across await boundaries".to_string());
+                enforced_invariants
+                    .push("Bounded message channels to prevent queue deadlocks".to_string());
             }
             ArchitecturalPattern::FunctionalPipeline => {
                 contract_hints.push("Compose pure functions (A -> Result<B, E>)".to_string());
                 contract_hints.push("Immutable input context parameters".to_string());
                 enforced_invariants.push("Zero side-effects in pure pipeline stages".to_string());
-                enforced_invariants.push("Total exhaustive pattern matching on intermediate states".to_string());
+                enforced_invariants
+                    .push("Total exhaustive pattern matching on intermediate states".to_string());
             }
             ArchitecturalPattern::MicroKernel => {
-                contract_hints.push("Core kernel registers capability plugins via token leases".to_string());
+                contract_hints
+                    .push("Core kernel registers capability plugins via token leases".to_string());
                 contract_hints.push("Dynamic capability dispatch registry".to_string());
-                enforced_invariants.push("Plugin failures must not crash the core microkernel".to_string());
-                enforced_invariants.push("Strict capability lease verification on each invocation".to_string());
+                enforced_invariants
+                    .push("Plugin failures must not crash the core microkernel".to_string());
+                enforced_invariants
+                    .push("Strict capability lease verification on each invocation".to_string());
             }
         }
 

@@ -13,9 +13,10 @@ use std::fmt;
 // ---------------------------------------------------------------------------
 
 /// Filter restricting search candidates by syntactic symbol category.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SymbolKindFilter {
     /// Allow all symbol kinds.
+    #[default]
     All,
     /// Functions and methods only.
     FunctionsOnly,
@@ -25,12 +26,6 @@ pub enum SymbolKindFilter {
     ModulesOnly,
     /// Traits, interfaces, and abstract contracts only.
     TraitsInterfacesOnly,
-}
-
-impl Default for SymbolKindFilter {
-    fn default() -> Self {
-        Self::All
-    }
 }
 
 impl SymbolKindFilter {

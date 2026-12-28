@@ -60,12 +60,18 @@ fn test_round12_python_nested_tuple_unpack() {
     );
     // Insufficient length (`len(xs) >= 1` for 2 top-level slots) -> flagged
     assert_eq!(
-        AstGuard::verify("def f(xs):\n    if len(xs) >= 1:\n        a, (b, c) = xs\n        return c\n").violation,
+        AstGuard::verify(
+            "def f(xs):\n    if len(xs) >= 1:\n        a, (b, c) = xs\n        return c\n"
+        )
+        .violation,
         Some(ViolationKind::ArrayOutOfBounds)
     );
     // Wrong variable -> flagged
     assert_eq!(
-        AstGuard::verify("def f(xs, ys):\n    if len(ys) >= 2:\n        a, (b, c) = xs\n        return c\n").violation,
+        AstGuard::verify(
+            "def f(xs, ys):\n    if len(ys) >= 2:\n        a, (b, c) = xs\n        return c\n"
+        )
+        .violation,
         Some(ViolationKind::ArrayOutOfBounds)
     );
     // Sufficient length guard & try/except ValueError -> pass
@@ -76,22 +82,32 @@ fn test_round12_python_nested_tuple_unpack() {
         AstGuard::verify("def f(xs):\n    try:\n        a, (b, c) = xs\n        return c\n    except ValueError:\n        return None\n").passed
     );
     // Tuple literal RHS -> passes
-    assert!(
-        AstGuard::verify("def f():\n    a, (b, c) = (1, (2, 3))\n    return c\n").passed
-    );
+    assert!(AstGuard::verify("def f():\n    a, (b, c) = (1, (2, 3))\n    return c\n").passed);
 }
 
 #[test]
 fn test_round12_match_len_single_and_multiline_parity() {
     let single_ok = r#"pub fn f(s: &str) -> &str { match s.len() { 8 => &s[6..8], _ => "" } }"#;
     let multi_ok = "pub fn f(s: &str) -> &str {\n    match s.len() {\n        8 => &s[6..8],\n        _ => \"\",\n    }\n}\n";
-    assert!(AstGuard::verify(single_ok).passed, "single-line match s.len() arm must pass");
-    assert!(AstGuard::verify(multi_ok).passed, "multi-line match s.len() arm must pass");
+    assert!(
+        AstGuard::verify(single_ok).passed,
+        "single-line match s.len() arm must pass"
+    );
+    assert!(
+        AstGuard::verify(multi_ok).passed,
+        "multi-line match s.len() arm must pass"
+    );
 
     let single_bad = r#"pub fn f(s: &str) -> &str { match s.len() { 6 => &s[0..8], _ => "" } }"#;
     let single_wrong = r#"pub fn f(s: &str, other: &str) -> &str { match other.len() { 8 => &s[6..8], _ => "" } }"#;
-    assert_eq!(AstGuard::verify(single_bad).violation, Some(ViolationKind::ArrayOutOfBounds));
-    assert_eq!(AstGuard::verify(single_wrong).violation, Some(ViolationKind::ArrayOutOfBounds));
+    assert_eq!(
+        AstGuard::verify(single_bad).violation,
+        Some(ViolationKind::ArrayOutOfBounds)
+    );
+    assert_eq!(
+        AstGuard::verify(single_wrong).violation,
+        Some(ViolationKind::ArrayOutOfBounds)
+    );
 }
 
 #[test]
@@ -146,7 +162,8 @@ pub fn strip_slashes(bytes: &[u8]) -> Vec<u8> {
         "while k + 1 < len must guard both bytes[k]/out[k] and bytes[k + 1]/out[k + 1]"
     );
 
-    let bad_tovec_unguarded = "pub fn bad(bytes: &[u8]) -> u8 { let out = bytes.to_vec(); out[0] }\n";
+    let bad_tovec_unguarded =
+        "pub fn bad(bytes: &[u8]) -> u8 { let out = bytes.to_vec(); out[0] }\n";
     assert_eq!(
         AstGuard::verify(bad_tovec_unguarded).violation,
         Some(ViolationKind::ArrayOutOfBounds)

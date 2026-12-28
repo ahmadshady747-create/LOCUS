@@ -18,7 +18,8 @@ use locus_engine::types::ViolationKind;
 
 #[test]
 fn test_lifetime_before_unsafe_from_raw_parts_and_ptr_read() {
-    let raw_parts = "pub fn f(p: *const u8, n: usize) -> &'static [u8] { std::slice::from_raw_parts(p, n) }\n";
+    let raw_parts =
+        "pub fn f(p: *const u8, n: usize) -> &'static [u8] { std::slice::from_raw_parts(p, n) }\n";
     let r1 = AstGuard::verify(raw_parts);
     assert_eq!(
         r1.violation,
@@ -80,9 +81,14 @@ fn test_char_literals_still_handled_correctly_alongside_violations_and_strings()
 
     let escaped_char = "pub fn ok_char() -> char { let c = '\\''; c }\n";
     let r2 = AstGuard::verify(escaped_char);
-    assert!(r2.passed, "Valid escaped char literal must pass: {:?}", r2.violations);
+    assert!(
+        r2.passed,
+        "Valid escaped char literal must pass: {:?}",
+        r2.violations
+    );
 
-    let lifetime_and_string = "pub fn ok_str() -> &'static str { \"std::slice::from_raw_parts(p, n)\" }\n";
+    let lifetime_and_string =
+        "pub fn ok_str() -> &'static str { \"std::slice::from_raw_parts(p, n)\" }\n";
     let r3 = AstGuard::verify(lifetime_and_string);
     assert!(
         r3.passed,
@@ -93,7 +99,8 @@ fn test_char_literals_still_handled_correctly_alongside_violations_and_strings()
 
 #[test]
 fn test_process_exit_and_abort_scoped_strictly_to_fn_main() {
-    let exit_after_main = "fn main() { println!(\"hi\"); }\npub fn g() { std::process::exit(1); }\n";
+    let exit_after_main =
+        "fn main() { println!(\"hi\"); }\npub fn g() { std::process::exit(1); }\n";
     let r1 = AstGuard::verify(exit_after_main);
     assert_eq!(
         r1.violation,
@@ -102,7 +109,8 @@ fn test_process_exit_and_abort_scoped_strictly_to_fn_main() {
         r1
     );
 
-    let exit_before_main = "pub fn g() { std::process::exit(1); }\nfn main() { println!(\"hi\"); }\n";
+    let exit_before_main =
+        "pub fn g() { std::process::exit(1); }\nfn main() { println!(\"hi\"); }\n";
     let r2 = AstGuard::verify(exit_before_main);
     assert_eq!(
         r2.violation,
@@ -122,7 +130,11 @@ fn test_process_exit_and_abort_scoped_strictly_to_fn_main() {
 
     let inside_main = "fn main() { std::process::exit(0); }\n";
     let r4 = AstGuard::verify(inside_main);
-    assert!(r4.passed, "process::exit inside fn main() body must pass: {:?}", r4.violations);
+    assert!(
+        r4.passed,
+        "process::exit inside fn main() body must pass: {:?}",
+        r4.violations
+    );
 }
 
 #[test]
@@ -145,7 +157,11 @@ fn test_inline_parenthesized_symbolic_zero_rejected_while_a_minus_b_passes() {
 
     let ok = "pub fn ok(x: i32, a: i32, b: i32) -> i32 { x / (a - b) }\n";
     let rep_ok = AstGuard::verify(ok);
-    assert!(rep_ok.passed, "`x / (a - b)` should pass: {:?}", rep_ok.violations);
+    assert!(
+        rep_ok.passed,
+        "`x / (a - b)` should pass: {:?}",
+        rep_ok.violations
+    );
 }
 
 #[test]
@@ -153,37 +169,70 @@ fn test_alias_guard_transfer_both_directions_and_mutation_invalidation() {
     // Direction 1: guard on alias `ys`, access on original `xs`
     let dir1 = "pub fn f(xs: &[i32]) -> i32 {\n    let ys = xs;\n    if !ys.is_empty() {\n        return xs[0];\n    }\n    0\n}\n";
     let r1 = AstGuard::verify(dir1);
-    assert!(r1.passed, "Guard on alias `ys` should transfer to `xs`: {:?}", r1.violations);
+    assert!(
+        r1.passed,
+        "Guard on alias `ys` should transfer to `xs`: {:?}",
+        r1.violations
+    );
 
     // Direction 2: guard on original `xs`, access on alias `ys`
     let dir2 = "pub fn f(xs: &[i32]) -> i32 {\n    let ys = xs;\n    if !xs.is_empty() {\n        return ys[0];\n    }\n    0\n}\n";
     let r2 = AstGuard::verify(dir2);
-    assert!(r2.passed, "Guard on `xs` should transfer to alias `ys`: {:?}", r2.violations);
+    assert!(
+        r2.passed,
+        "Guard on `xs` should transfer to alias `ys`: {:?}",
+        r2.violations
+    );
 
     // Mutation on original invalidates guard on alias
     let mut1 = "pub fn bad1(xs: &mut Vec<i32>) -> i32 {\n    let ys = &mut xs;\n    if !ys.is_empty() {\n        xs.clear();\n        return xs[0];\n    }\n    0\n}\n";
     let r3 = AstGuard::verify(mut1);
-    assert_eq!(r3.violation, Some(ViolationKind::ArrayOutOfBounds), "Got: {:?}", r3);
+    assert_eq!(
+        r3.violation,
+        Some(ViolationKind::ArrayOutOfBounds),
+        "Got: {:?}",
+        r3
+    );
 
     // Mutation on alias invalidates guard on alias before access on original
     let mut2 = "pub fn bad2(xs: &mut Vec<i32>) -> i32 {\n    let ys = &mut xs;\n    if !ys.is_empty() {\n        ys.clear();\n        return xs[0];\n    }\n    0\n}\n";
     let r4 = AstGuard::verify(mut2);
-    assert_eq!(r4.violation, Some(ViolationKind::ArrayOutOfBounds), "Got: {:?}", r4);
+    assert_eq!(
+        r4.violation,
+        Some(ViolationKind::ArrayOutOfBounds),
+        "Got: {:?}",
+        r4
+    );
 }
 
 #[test]
 fn test_batch_a_mem_forget_box_leak_and_raw_ptr_offset() {
     let forget_code = "pub fn f(g: std::sync::MutexGuard<'_, i32>) { std::mem::forget(g); }\n";
     let r1 = AstGuard::verify(forget_code);
-    assert_eq!(r1.violation, Some(ViolationKind::ResourceDescriptorLeak), "Got: {:?}", r1);
+    assert_eq!(
+        r1.violation,
+        Some(ViolationKind::ResourceDescriptorLeak),
+        "Got: {:?}",
+        r1
+    );
 
     let box_leak = "pub fn f(b: Box<i32>) -> &'static mut i32 { Box::leak(b) }\n";
     let r2 = AstGuard::verify(box_leak);
-    assert_eq!(r2.violation, Some(ViolationKind::ResourceDescriptorLeak), "Got: {:?}", r2);
+    assert_eq!(
+        r2.violation,
+        Some(ViolationKind::ResourceDescriptorLeak),
+        "Got: {:?}",
+        r2
+    );
 
     let ptr_offset = "pub fn f(p: *const i32) -> *const i32 { p.offset(1) }\n";
     let r3 = AstGuard::verify(ptr_offset);
-    assert_eq!(r3.violation, Some(ViolationKind::UnsafeBlock), "Got: {:?}", r3);
+    assert_eq!(
+        r3.violation,
+        Some(ViolationKind::UnsafeBlock),
+        "Got: {:?}",
+        r3
+    );
 }
 
 #[test]
@@ -216,14 +265,20 @@ fn test_dogfood_locus_src_tree_violation_report() {
 
     for file in &files {
         let content = std::fs::read_to_string(file).expect("read src file");
-        let strict_rep = RuleRunner::verify_with_policy(&content, RuleMask::ALL_RULES, &strict_policy);
+        let strict_rep =
+            RuleRunner::verify_with_policy(&content, RuleMask::ALL_RULES, &strict_policy);
         if !strict_rep.passed {
             strict_blocking_files += 1;
         }
-        for f in strict_rep.blocking_violations.iter().chain(strict_rep.warnings.iter()) {
+        for f in strict_rep
+            .blocking_violations
+            .iter()
+            .chain(strict_rep.warnings.iter())
+        {
             *strict_counts.entry(format!("{:?}", f.kind)).or_default() += 1;
         }
-        let bal_rep = RuleRunner::verify_with_policy(&content, RuleMask::ALL_RULES, &balanced_policy);
+        let bal_rep =
+            RuleRunner::verify_with_policy(&content, RuleMask::ALL_RULES, &balanced_policy);
         if !bal_rep.passed {
             balanced_blocking_files += 1;
         }

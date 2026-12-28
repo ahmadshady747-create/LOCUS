@@ -7,9 +7,7 @@ use locus_engine::mcp::handle_json_rpc_message;
 use locus_engine::search::{dot_product_i8, DEFAULT_DIM};
 use locus_engine::taint::DataFlowTracker;
 use locus_engine::types::{Language, TxStagedFile};
-use locus_engine::{
-    AstContextCache, AstDiffEngine, AstGuard, SymbolGraph, ViolationKind,
-};
+use locus_engine::{AstContextCache, AstDiffEngine, AstGuard, SymbolGraph, ViolationKind};
 use std::time::Instant;
 
 #[test]
@@ -349,8 +347,12 @@ fn bench_guard_33_rules_verification_latency() {
 
 #[test]
 fn bench_simd_dot_product_latency() {
-    let a: Vec<i8> = (0..DEFAULT_DIM).map(|i| (i as i8).wrapping_mul(7)).collect();
-    let b: Vec<i8> = (0..DEFAULT_DIM).map(|i| (i as i8).wrapping_mul(13)).collect();
+    let a: Vec<i8> = (0..DEFAULT_DIM)
+        .map(|i| (i as i8).wrapping_mul(7))
+        .collect();
+    let b: Vec<i8> = (0..DEFAULT_DIM)
+        .map(|i| (i as i8).wrapping_mul(13))
+        .collect();
 
     let start = Instant::now();
     let iterations = 50_000;

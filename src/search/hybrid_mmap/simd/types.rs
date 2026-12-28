@@ -13,20 +13,15 @@ use std::fmt;
 // ---------------------------------------------------------------------------
 
 /// Supported vector distance and similarity metrics.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum DistanceMetric {
     /// Cosine Similarity $\cos(\theta) = \frac{\mathbf{u} \cdot \mathbf{v}}{\|\mathbf{u}\|_2 \|\mathbf{v}\|_2} \in [-1.0, 1.0]$.
+    #[default]
     CosineSimilarity,
     /// Inner / Dot Product $\mathbf{u} \cdot \mathbf{v} = \sum_i u_i v_i$.
     DotProduct,
     /// Squared Euclidean Distance $\|\mathbf{u} - \mathbf{v}\|_2^2 = \sum_i (u_i - v_i)^2$.
     EuclideanSquared,
-}
-
-impl Default for DistanceMetric {
-    fn default() -> Self {
-        Self::CosineSimilarity
-    }
 }
 
 impl fmt::Display for DistanceMetric {

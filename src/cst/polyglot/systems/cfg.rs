@@ -93,7 +93,10 @@ impl BasicBlock {
     }
 
     pub fn set_terminator(&mut self, term: TerminatorKind) {
-        if matches!(term, TerminatorKind::Return(_) | TerminatorKind::PanicAbort(_)) {
+        if matches!(
+            term,
+            TerminatorKind::Return(_) | TerminatorKind::PanicAbort(_)
+        ) {
             self.is_exit = true;
         }
         self.terminator = Some(term);
@@ -220,7 +223,8 @@ pub fn build_cfg_for_systems(source: &str, _language: &str) -> ControlFlowGraph 
                 let else_id = bb_counter;
                 bb_counter += 1;
 
-                let condition_snippet = tokens[i..].iter()
+                let condition_snippet = tokens[i..]
+                    .iter()
                     .take(8)
                     .filter(|(k, _)| !k.is_trivia())
                     .map(|(_, t)| *t)
@@ -237,7 +241,11 @@ pub fn build_cfg_for_systems(source: &str, _language: &str) -> ControlFlowGraph 
                 cfg.add_edge(current_id, then_id, CfgEdgeKind::TrueBranch);
                 cfg.add_edge(current_id, else_id, CfgEdgeKind::FalseBranch);
 
-                current_bb = BasicBlock::new(then_id, format!("bb_then_{}", then_id), TextRange::new(offset, offset + tok_len));
+                current_bb = BasicBlock::new(
+                    then_id,
+                    format!("bb_then_{}", then_id),
+                    TextRange::new(offset, offset + tok_len),
+                );
             }
             SyntaxKind::WhileKw | SyntaxKind::ForKw | SyntaxKind::LoopStmt => {
                 let loop_header_id = bb_counter;
@@ -250,7 +258,11 @@ pub fn build_cfg_for_systems(source: &str, _language: &str) -> ControlFlowGraph 
                 let current_id = cfg.add_block(current_bb);
                 cfg.add_edge(current_id, loop_header_id, CfgEdgeKind::Sequential);
 
-                let mut header_bb = BasicBlock::new(loop_header_id, format!("bb_loop_hdr_{}", loop_header_id), TextRange::new(offset, offset + tok_len));
+                let mut header_bb = BasicBlock::new(
+                    loop_header_id,
+                    format!("bb_loop_hdr_{}", loop_header_id),
+                    TextRange::new(offset, offset + tok_len),
+                );
                 header_bb.set_terminator(TerminatorKind::LoopHeader {
                     condition: Some(text.to_string()),
                     body_target: loop_body_id,
@@ -262,7 +274,11 @@ pub fn build_cfg_for_systems(source: &str, _language: &str) -> ControlFlowGraph 
                 cfg.add_edge(hdr_id, loop_exit_id, CfgEdgeKind::LoopExit);
                 cfg.add_edge(loop_body_id, loop_header_id, CfgEdgeKind::Sequential);
 
-                current_bb = BasicBlock::new(loop_body_id, format!("bb_loop_body_{}", loop_body_id), TextRange::new(offset, offset + tok_len));
+                current_bb = BasicBlock::new(
+                    loop_body_id,
+                    format!("bb_loop_body_{}", loop_body_id),
+                    TextRange::new(offset, offset + tok_len),
+                );
             }
             SyntaxKind::SwitchKw | SyntaxKind::MatchKw => {
                 let switch_id = bb_counter;
@@ -277,7 +293,11 @@ pub fn build_cfg_for_systems(source: &str, _language: &str) -> ControlFlowGraph 
                 let curr_id = cfg.add_block(current_bb);
                 cfg.add_edge(curr_id, switch_id, CfgEdgeKind::Sequential);
 
-                current_bb = BasicBlock::new(switch_id, format!("bb_switch_{}", switch_id), TextRange::new(offset, offset + tok_len));
+                current_bb = BasicBlock::new(
+                    switch_id,
+                    format!("bb_switch_{}", switch_id),
+                    TextRange::new(offset, offset + tok_len),
+                );
             }
             SyntaxKind::ReturnKw => {
                 current_bb.set_terminator(TerminatorKind::Return(Some(text.to_string())));
@@ -287,9 +307,18 @@ pub fn build_cfg_for_systems(source: &str, _language: &str) -> ControlFlowGraph 
                 }
                 let next_id = bb_counter;
                 bb_counter += 1;
-                current_bb = BasicBlock::new(next_id, format!("bb_{}", next_id), TextRange::new(offset, offset + tok_len));
+                current_bb = BasicBlock::new(
+                    next_id,
+                    format!("bb_{}", next_id),
+                    TextRange::new(offset, offset + tok_len),
+                );
             }
-            SyntaxKind::Ident if text == "panic" || text == "abort" || text == "unreachable" || text == "exit" => {
+            SyntaxKind::Ident
+                if text == "panic"
+                    || text == "abort"
+                    || text == "unreachable"
+                    || text == "exit" =>
+            {
                 let next_non_trivia = tokens[i + 1..].iter().find(|(k, _)| !k.is_trivia());
                 if let Some((k, _)) = next_non_trivia {
                     if *k == SyntaxKind::Excl || *k == SyntaxKind::OpenParen {
@@ -300,12 +329,18 @@ pub fn build_cfg_for_systems(source: &str, _language: &str) -> ControlFlowGraph 
                         }
                         let next_id = bb_counter;
                         bb_counter += 1;
-                        current_bb = BasicBlock::new(next_id, format!("bb_{}", next_id), TextRange::new(offset, offset + tok_len));
+                        current_bb = BasicBlock::new(
+                            next_id,
+                            format!("bb_{}", next_id),
+                            TextRange::new(offset, offset + tok_len),
+                        );
                     }
                 }
             }
             _ => {
-                if !kind.is_trivia() && (kind == SyntaxKind::Semicolon || kind == SyntaxKind::CloseBrace) {
+                if !kind.is_trivia()
+                    && (kind == SyntaxKind::Semicolon || kind == SyntaxKind::CloseBrace)
+                {
                     current_bb.add_statement(text);
                 }
             }

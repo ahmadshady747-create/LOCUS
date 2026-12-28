@@ -20,28 +20,44 @@ use locus_engine::types::{Language, ViolationKind};
 fn test_js_braceless_early_return_strict_eq_zero() {
     let code = "function f(xs) { if (xs.length === 0) return null; return xs[0]; }\n";
     let rep = AstGuard::verify(code);
-    assert!(rep.passed, "Expected pass for `if (xs.length === 0) return null;`: {:?}", rep.violations);
+    assert!(
+        rep.passed,
+        "Expected pass for `if (xs.length === 0) return null;`: {:?}",
+        rep.violations
+    );
 }
 
 #[test]
 fn test_js_braceless_early_return_loose_eq_zero() {
     let code = "function f(xs) { if (xs.length == 0) return null; return xs[0]; }\n";
     let rep = AstGuard::verify(code);
-    assert!(rep.passed, "Expected pass for `if (xs.length == 0) return null;`: {:?}", rep.violations);
+    assert!(
+        rep.passed,
+        "Expected pass for `if (xs.length == 0) return null;`: {:?}",
+        rep.violations
+    );
 }
 
 #[test]
 fn test_js_braceless_early_return_lt_one() {
     let code = "function f(xs) { if (xs.length < 1) return null; return xs[0]; }\n";
     let rep = AstGuard::verify(code);
-    assert!(rep.passed, "Expected pass for `if (xs.length < 1) return null;`: {:?}", rep.violations);
+    assert!(
+        rep.passed,
+        "Expected pass for `if (xs.length < 1) return null;`: {:?}",
+        rep.violations
+    );
 }
 
 #[test]
 fn test_js_braceless_early_return_reversed_zero_eq() {
     let code = "function f(xs) { if (0 === xs.length) return null; return xs[0]; }\n";
     let rep = AstGuard::verify(code);
-    assert!(rep.passed, "Expected pass for `if (0 === xs.length) return null;`: {:?}", rep.violations);
+    assert!(
+        rep.passed,
+        "Expected pass for `if (0 === xs.length) return null;`: {:?}",
+        rep.violations
+    );
 }
 
 #[test]
@@ -106,8 +122,7 @@ fn test_modulo_and_compound_div_by_zero_rules() {
         assert!(
             rep.passed,
             "Expected safe modulo/div case to pass:\n{}\nGot: {:?}",
-            code,
-            rep.violations
+            code, rep.violations
         );
     }
 }
@@ -242,17 +257,33 @@ fn test_batch_c_bypasses_closed_unwrap_unchecked_transmute_and_process_exit() {
     // 1. unwrap_unchecked() cannot be bypassed by is_some()
     let unwrap_unch = "pub fn f(x: Option<i32>) -> i32 {\n    if x.is_some() { return x.unwrap_unchecked(); }\n    0\n}\n";
     let r1 = AstGuard::verify(unwrap_unch);
-    assert_eq!(r1.violation, Some(ViolationKind::UnsafeUnwrap), "Got: {:?}", r1);
+    assert_eq!(
+        r1.violation,
+        Some(ViolationKind::UnsafeUnwrap),
+        "Got: {:?}",
+        r1
+    );
 
     // 2. std::mem::transmute caught as UnsafeBlock
     let transmute_code = "pub fn f(x: u32) -> f32 { std::mem::transmute::<u32, f32>(x) }\n";
     let r2 = AstGuard::verify(transmute_code);
-    assert_eq!(r2.violation, Some(ViolationKind::UnsafeBlock), "Got: {:?}", r2);
+    assert_eq!(
+        r2.violation,
+        Some(ViolationKind::UnsafeBlock),
+        "Got: {:?}",
+        r2
+    );
 
     // 3. std::slice::from_raw_parts caught as UnsafeBlock
-    let raw_parts = "pub fn f(p: *const u8, n: usize) -> &'static [u8] { std::slice::from_raw_parts(p, n) }\n";
+    let raw_parts =
+        "pub fn f(p: *const u8, n: usize) -> &'static [u8] { std::slice::from_raw_parts(p, n) }\n";
     let r3 = AstGuard::verify(raw_parts);
-    assert_eq!(r3.violation, Some(ViolationKind::UnsafeBlock), "Got: {:?}", r3);
+    assert_eq!(
+        r3.violation,
+        Some(ViolationKind::UnsafeBlock),
+        "Got: {:?}",
+        r3
+    );
 
     // 4. process::exit in library code caught as ResourceDescriptorLeak, while fn main() is allowed
     let lib_exit = "pub fn abort_lib() { std::process::exit(1); }\n";
@@ -266,5 +297,9 @@ fn test_batch_c_bypasses_closed_unwrap_unchecked_transmute_and_process_exit() {
 
     let main_exit = "fn main() { std::process::exit(0); }\n";
     let r5 = AstGuard::verify(main_exit);
-    assert!(r5.passed, "process::exit inside fn main() must remain allowed: {:?}", r5.violations);
+    assert!(
+        r5.passed,
+        "process::exit inside fn main() must remain allowed: {:?}",
+        r5.violations
+    );
 }

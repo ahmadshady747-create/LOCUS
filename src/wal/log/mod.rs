@@ -58,14 +58,18 @@ mod tests {
     fn test_checksum_mismatch_detected_on_single_bit_flip() {
         let tx_id = TxId::new("TxTaint", 99);
         let payload = b"IMPORTANT_SECURITY_TRANSACTION_PAYLOAD";
-        let mut encoded = BinaryFrameCodec::encode_frame(WalFrameType::SubtreeMutation, tx_id, payload)
-            .expect("Encoding succeeds");
+        let mut encoded =
+            BinaryFrameCodec::encode_frame(WalFrameType::SubtreeMutation, tx_id, payload)
+                .expect("Encoding succeeds");
 
         // Tamper with a single byte in payload (byte index 22)
         encoded[22] ^= 0xFF;
 
         let res = BinaryFrameCodec::decode_frame(&encoded);
-        assert!(res.is_err(), "Tampered payload must trigger checksum mismatch");
+        assert!(
+            res.is_err(),
+            "Tampered payload must trigger checksum mismatch"
+        );
         match res.unwrap_err() {
             WalError::ChecksumMismatch { expected, found } => {
                 assert_ne!(expected, found);
@@ -85,9 +89,15 @@ mod tests {
         let truncated = &encoded[..encoded.len() - 5];
 
         let res = BinaryFrameCodec::decode_frame(truncated);
-        assert!(res.is_err(), "Truncated frame must be caught as TornWriteDetected");
+        assert!(
+            res.is_err(),
+            "Truncated frame must be caught as TornWriteDetected"
+        );
         match res.unwrap_err() {
-            WalError::TornWriteDetected { expected_bytes, available_bytes } => {
+            WalError::TornWriteDetected {
+                expected_bytes,
+                available_bytes,
+            } => {
                 assert_eq!(expected_bytes, encoded.len());
                 assert_eq!(available_bytes, truncated.len());
             }
@@ -106,7 +116,9 @@ mod tests {
         for i in 0..1000 {
             let tx_id = TxId::new("BatchTx", i);
             let payload = format!("DELTA_OPERATION_{:05}", i).into_bytes();
-            writer.append_mutation(tx_id, &payload).expect("Append succeeds");
+            writer
+                .append_mutation(tx_id, &payload)
+                .expect("Append succeeds");
         }
 
         assert_eq!(writer.current_segment_index(), 1);

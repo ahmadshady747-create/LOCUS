@@ -180,7 +180,12 @@ pub struct Region {
 }
 
 impl Region {
-    pub fn from_line_col(start_line: usize, start_col: usize, end_line: usize, end_col: usize) -> Self {
+    pub fn from_line_col(
+        start_line: usize,
+        start_col: usize,
+        end_line: usize,
+        end_col: usize,
+    ) -> Self {
         Self {
             start_line: Some(start_line),
             start_column: Some(start_col),

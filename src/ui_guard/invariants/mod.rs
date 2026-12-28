@@ -11,9 +11,7 @@ pub mod types;
 
 pub use flutter_solver::FlutterLayoutSolver;
 pub use tsx_solver::TsxLayoutSolver;
-pub use types::{
-    BoxConstraintBounds, LayoutViolation, LayoutViolationKind, UiInvariantReport,
-};
+pub use types::{BoxConstraintBounds, LayoutViolation, LayoutViolationKind, UiInvariantReport};
 
 use crate::types::Language;
 
@@ -76,13 +74,18 @@ class BadDashboard extends StatelessWidget {
         let checker = UiInvariantChecker::new();
         let report = checker.check(code, Language::Dart);
 
-        assert!(!report.passed, "Must detect RenderFlex overflow for unbounded ListView in Column");
+        assert!(
+            !report.passed,
+            "Must detect RenderFlex overflow for unbounded ListView in Column"
+        );
         assert_eq!(report.violations.len(), 1);
         assert_eq!(
             report.violations[0].kind,
             LayoutViolationKind::RenderFlexOverflowUnboundedChild
         );
-        assert!(report.violations[0].description.contains("RenderFlex unbounded"));
+        assert!(report.violations[0]
+            .description
+            .contains("RenderFlex unbounded"));
     }
 
     #[test]
@@ -110,7 +113,10 @@ class GoodDashboard extends StatelessWidget {
         let checker = UiInvariantChecker::new();
         let report = checker.check(code, Language::Dart);
 
-        assert!(report.passed, "Clean Flutter code wrapped with Expanded must pass all layout invariants");
+        assert!(
+            report.passed,
+            "Clean Flutter code wrapped with Expanded must pass all layout invariants"
+        );
         assert_eq!(report.violations.len(), 0);
     }
 
@@ -142,7 +148,10 @@ class _BadStatefulState extends State<BadStateful> {
             .violations
             .iter()
             .any(|v| v.kind == LayoutViolationKind::BuildPhaseStateMutation);
-        assert!(has_build_mutation, "Must flag direct setState in build method");
+        assert!(
+            has_build_mutation,
+            "Must flag direct setState in build method"
+        );
     }
 
     #[test]
@@ -184,7 +193,10 @@ export function CounterComponent() {
         let checker = UiInvariantChecker::new();
         let report = checker.check(code, Language::Tsx);
 
-        assert!(!report.passed, "Must flag direct state setter call in component body");
+        assert!(
+            !report.passed,
+            "Must flag direct state setter call in component body"
+        );
         let has_mutation = report
             .violations
             .iter()
@@ -230,8 +242,15 @@ class ComplexScreen extends StatelessWidget {
         let elapsed = start.elapsed();
         let avg_micros = (elapsed.as_micros() as f64) / (iterations as f64);
 
-        println!("⚡ Average UI Invariant verification latency: {:.3} µs", avg_micros);
-        let limit = if cfg!(debug_assertions) { 5000.0 } else { 350.0 };
+        println!(
+            "⚡ Average UI Invariant verification latency: {:.3} µs",
+            avg_micros
+        );
+        let limit = if cfg!(debug_assertions) {
+            5000.0
+        } else {
+            350.0
+        };
         assert!(
             avg_micros < limit,
             "UI invariant checking must execute in sub-0.35ms (<350µs in release), got: {:.3} µs",

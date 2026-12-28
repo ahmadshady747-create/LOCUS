@@ -145,7 +145,11 @@ pub fn tokenize(source: &str) -> Vec<(SyntaxKind, &str)> {
             while i < len {
                 if bytes[i] == b'\\' {
                     let step = if i + 1 < len {
-                        1 + source[i + 1..].chars().next().map(|c| c.len_utf8()).unwrap_or(1)
+                        1 + source[i + 1..]
+                            .chars()
+                            .next()
+                            .map(|c| c.len_utf8())
+                            .unwrap_or(1)
                     } else {
                         1
                     };
@@ -185,7 +189,11 @@ pub fn tokenize(source: &str) -> Vec<(SyntaxKind, &str)> {
                 while i < len {
                     if bytes[i] == b'\\' {
                         let step = if i + 1 < len {
-                            1 + source[i + 1..].chars().next().map(|c| c.len_utf8()).unwrap_or(1)
+                            1 + source[i + 1..]
+                                .chars()
+                                .next()
+                                .map(|c| c.len_utf8())
+                                .unwrap_or(1)
                         } else {
                             1
                         };
@@ -383,7 +391,9 @@ pub fn tokenize(source: &str) -> Vec<(SyntaxKind, &str)> {
         // 10. Identifiers, Keywords, and Booleans
         if b.is_ascii_alphabetic() || b == b'_' || b == b'$' {
             i += 1;
-            while i < len && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'_' || bytes[i] == b'$') {
+            while i < len
+                && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'_' || bytes[i] == b'$')
+            {
                 i += 1;
             }
             let word = &source[start..i];

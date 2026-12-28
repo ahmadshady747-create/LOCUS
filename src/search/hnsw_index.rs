@@ -39,12 +39,10 @@ pub fn dot_product_avx2_chunked(a: &[i8], b: &[i8]) -> i32 {
     let mut acc2: i32 = 0;
     let mut acc3: i32 = 0;
 
-    let a_chunks = a_slice.chunks_exact(32);
-    let b_chunks = b_slice.chunks_exact(32);
-    let remainder_a = a_chunks.remainder();
-    let remainder_b = b_chunks.remainder();
+    let (a_chunks, remainder_a) = a_slice.as_chunks::<32>();
+    let (b_chunks, remainder_b) = b_slice.as_chunks::<32>();
 
-    for (ac, bc) in a_chunks.zip(b_chunks) {
+    for (ac, bc) in a_chunks.iter().zip(b_chunks.iter()) {
         for i in 0..8 {
             acc0 += (ac[i] as i32) * (bc[i] as i32);
             acc1 += (ac[i + 8] as i32) * (bc[i + 8] as i32);
@@ -71,12 +69,10 @@ pub fn dot_product_neon_chunked(a: &[i8], b: &[i8]) -> i32 {
     let mut acc0: i32 = 0;
     let mut acc1: i32 = 0;
 
-    let a_chunks = a_slice.chunks_exact(16);
-    let b_chunks = b_slice.chunks_exact(16);
-    let remainder_a = a_chunks.remainder();
-    let remainder_b = b_chunks.remainder();
+    let (a_chunks, remainder_a) = a_slice.as_chunks::<16>();
+    let (b_chunks, remainder_b) = b_slice.as_chunks::<16>();
 
-    for (ac, bc) in a_chunks.zip(b_chunks) {
+    for (ac, bc) in a_chunks.iter().zip(b_chunks.iter()) {
         for i in 0..8 {
             acc0 += (ac[i] as i32) * (bc[i] as i32);
             acc1 += (ac[i + 8] as i32) * (bc[i + 8] as i32);
@@ -141,8 +137,12 @@ impl Eq for Candidate {}
 
 impl Ord for Candidate {
     fn cmp(&self, other: &Self) -> Ordering {
-        // Reverse ordering so BinaryHeap acts as a min-heap (closest distance first)
-        other.dist.cmp(&self.dist)
+        // Reverse ordering so BinaryHeap acts as a min-heap (closest distance first),
+        // tie-breaking deterministically by `id` to stay consistent with `PartialEq`/`Eq`.
+        other
+            .dist
+            .cmp(&self.dist)
+            .then_with(|| other.id.cmp(&self.id))
     }
 }
 
@@ -168,7 +168,7 @@ impl HnswQueryScratch {
     pub fn with_capacity(capacity: usize) -> Self {
         Self {
             candidates: BinaryHeap::with_capacity(capacity),
-            visited: HashSet::with_capacity(capacity * 2),
+            visited: HashSet::with_capacity(capacity.saturating_mul(2)),
             results: Vec::with_capacity(capacity),
         }
     }
@@ -204,7 +204,7 @@ impl HnswIndex {
     pub fn new(dim: usize, max_layers: usize, m: usize) -> Self {
         Self {
             dim,
-            max_layers,
+            max_layers: max_layers.max(1),
             m,
             nodes: Vec::new(),
             id_to_idx: std::collections::HashMap::new(),
@@ -250,10 +250,14 @@ impl HnswIndex {
         let nearest = self.search_layer(&vector, 0, self.m);
         for candidate in nearest {
             if let Some(&neighbor_idx) = self.id_to_idx.get(&candidate.id) {
-                if self.nodes[neighbor_idx].neighbors[0].len() < self.m {
-                    self.nodes[neighbor_idx].neighbors[0].push(id);
+                if let Some(layer0) = self.nodes[neighbor_idx].neighbors.get_mut(0) {
+                    if layer0.len() < self.m {
+                        layer0.push(id);
+                    }
                 }
-                self.nodes[node_idx].neighbors[0].push(candidate.id);
+                if let Some(layer0) = self.nodes[node_idx].neighbors.get_mut(0) {
+                    layer0.push(candidate.id);
+                }
             }
         }
     }
@@ -261,7 +265,7 @@ impl HnswIndex {
     /// Search for top-K nearest neighbors to a query vector.
     pub fn search(&self, query: &[i8], top_k: usize) -> Vec<(u64, f32)> {
         let mut output = Vec::with_capacity(top_k);
-        let mut scratch = HnswQueryScratch::with_capacity(top_k * 4);
+        let mut scratch = HnswQueryScratch::with_capacity(top_k.saturating_mul(4));
         self.search_with_scratch(query, top_k, &mut scratch, &mut output);
         output
     }
@@ -285,19 +289,18 @@ impl HnswIndex {
             query
         };
 
-        self.search_layer_with_scratch(q_slice, 0, top_k * 2, scratch);
+        self.search_layer_with_scratch(q_slice, 0, top_k.saturating_mul(2), scratch);
 
         let dim_factor = ((self.dim as f32) * 127.0 * 127.0).max(1.0);
         let count = scratch.results.len().min(top_k);
-        for i in 0..count {
-            let c = &scratch.results[i];
+        for c in scratch.results.iter().take(count) {
             let sim = ((-c.dist as f32) / dim_factor).clamp(0.0, 1.0);
             output.push((c.id, sim));
         }
     }
 
     fn search_layer(&self, query: &[i8], layer: usize, ef: usize) -> Vec<Candidate> {
-        let mut scratch = HnswQueryScratch::with_capacity(ef * 4);
+        let mut scratch = HnswQueryScratch::with_capacity(ef.saturating_mul(4));
         self.search_layer_with_scratch(query, layer, ef, &mut scratch);
         scratch.results.clone()
     }
@@ -353,12 +356,12 @@ impl HnswIndex {
                 }
             }
 
-            if scratch.visited.len() >= ef * 4 {
+            if scratch.visited.len() >= ef.saturating_mul(4) {
                 break;
             }
         }
 
-        scratch.results.sort_by_key(|c| c.dist);
+        scratch.results.sort_by_key(|c| (c.dist, c.id));
         scratch.results.truncate(ef);
     }
 
@@ -370,5 +373,44 @@ impl HnswIndex {
     /// Check if index is empty.
     pub fn is_empty(&self) -> bool {
         self.nodes.is_empty()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_zero_max_layers_does_not_panic() {
+        let mut index = HnswIndex::new(8, 0, 4);
+        index.insert(1, vec![10; 8]);
+        index.insert(2, vec![50; 8]);
+        let hits = index.search(&[50; 8], 2);
+        assert_eq!(hits.len(), 2);
+        assert_eq!(hits[0].0, 2);
+    }
+
+    #[test]
+    fn test_candidate_ord_consistent_with_eq() {
+        let a = Candidate { dist: -10, id: 1 };
+        let b = Candidate { dist: -10, id: 2 };
+        let c = Candidate { dist: -10, id: 1 };
+        assert_eq!(a, c);
+        assert_eq!(a.cmp(&c), Ordering::Equal);
+        assert_ne!(a, b);
+        assert_ne!(a.cmp(&b), Ordering::Equal);
+    }
+
+    #[test]
+    fn test_search_layer_with_scratch_handles_huge_ef_without_overflow() {
+        let mut index = HnswIndex::new(4, 2, 4);
+        index.insert(1, vec![1, 2, 3, 4]);
+        index.insert(2, vec![4, 3, 2, 1]);
+        let mut scratch = HnswQueryScratch::with_capacity(8);
+        let mut out = Vec::new();
+        index.search_layer_with_scratch(&[1, 2, 3, 4], 0, usize::MAX / 2, &mut scratch);
+        assert_eq!(scratch.results.len(), 2);
+        index.search_with_scratch(&[1, 2, 3, 4], usize::MAX / 2, &mut scratch, &mut out);
+        assert_eq!(out.len(), 2);
     }
 }

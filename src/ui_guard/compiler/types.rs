@@ -16,18 +16,13 @@ use thiserror::Error;
 // ---------------------------------------------------------------------------
 
 /// Export style for synthesized UI components.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ComponentExportStyle {
     /// Named export (e.g. `export function MyCard(...)` or class `MyCard`).
+    #[default]
     NamedExport,
     /// Default export (e.g. `export default function MyCard(...)`).
     DefaultExport,
-}
-
-impl Default for ComponentExportStyle {
-    fn default() -> Self {
-        Self::NamedExport
-    }
 }
 
 // ---------------------------------------------------------------------------

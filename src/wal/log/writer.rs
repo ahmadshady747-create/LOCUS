@@ -10,9 +10,7 @@ use std::io::{Read, Write};
 use std::path::PathBuf;
 
 use crate::wal::log::frame_encoder::BinaryFrameCodec;
-use crate::wal::log::types::{
-    FsyncPolicy, TxId, WalConfig, WalError, WalFrame, WalFrameType,
-};
+use crate::wal::log::types::{FsyncPolicy, TxId, WalConfig, WalError, WalFrame, WalFrameType};
 
 pub struct BinaryWalWriter {
     config: WalConfig,
@@ -42,10 +40,7 @@ impl BinaryWalWriter {
             .open(&segment_path)
             .map_err(|e| WalError::IoError(format!("Failed to open segment file: {}", e)))?;
 
-        let initial_size = file
-            .metadata()
-            .map(|m| m.len() as usize)
-            .unwrap_or(0);
+        let initial_size = file.metadata().map(|m| m.len() as usize).unwrap_or(0);
 
         Ok(Self {
             config,
@@ -98,7 +93,11 @@ impl BinaryWalWriter {
     }
 
     /// Appends a `CheckpointMarker` frame to the WAL.
-    pub fn append_checkpoint(&mut self, checkpoint_id: u64, payload: &[u8]) -> Result<u64, WalError> {
+    pub fn append_checkpoint(
+        &mut self,
+        checkpoint_id: u64,
+        payload: &[u8],
+    ) -> Result<u64, WalError> {
         let tx_id = TxId::from_raw(checkpoint_id);
         self.append_frame(WalFrameType::CheckpointMarker, tx_id, payload)
     }

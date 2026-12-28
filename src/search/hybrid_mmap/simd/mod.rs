@@ -30,17 +30,29 @@ mod tests {
         // Analytical dot product: 1*2 + 2*0 + 3*1 + 4*3 + 5*0 + 6*4 + 7*1 + 8*2 + 9*0 + 10*5
         // = 2 + 0 + 3 + 12 + 0 + 24 + 7 + 16 + 0 + 50 = 114.0
         let dot = SimdMathKernel::dot_product(&a, &b);
-        assert!((dot - 114.0).abs() < 1e-6, "Dot product must match analytical result (got {})", dot);
+        assert!(
+            (dot - 114.0).abs() < 1e-6,
+            "Dot product must match analytical result (got {})",
+            dot
+        );
 
         // Cosine similarity between identical vectors must be 1.0
         let self_sim = SimdMathKernel::cosine_similarity(&a, &a);
-        assert!((self_sim - 1.0).abs() < 1e-6, "Self cosine similarity must be 1.0 (got {})", self_sim);
+        assert!(
+            (self_sim - 1.0).abs() < 1e-6,
+            "Self cosine similarity must be 1.0 (got {})",
+            self_sim
+        );
 
         // Orthogonal vectors
         let v1 = vec![1.0, 0.0, 0.0, 0.0];
         let v2 = vec![0.0, 1.0, 0.0, 0.0];
         let ortho = SimdMathKernel::cosine_similarity(&v1, &v2);
-        assert!(ortho.abs() < 1e-6, "Orthogonal cosine similarity must be 0.0 (got {})", ortho);
+        assert!(
+            ortho.abs() < 1e-6,
+            "Orthogonal cosine similarity must be 0.0 (got {})",
+            ortho
+        );
     }
 
     #[test]
@@ -77,12 +89,8 @@ mod tests {
             records.push(VectorRecord::new(i as u64, i as u64 * 10, emb));
         }
 
-        let (top_10, stats) = SimdBatchScanner::find_top_k(
-            &query,
-            &records,
-            DistanceMetric::DotProduct,
-            10,
-        );
+        let (top_10, stats) =
+            SimdBatchScanner::find_top_k(&query, &records, DistanceMetric::DotProduct, 10);
 
         assert_eq!(top_10.len(), 10);
         assert_eq!(stats.vectors_scanned, count);
@@ -112,7 +120,11 @@ mod tests {
             let _ = SimdMathKernel::cosine_similarity(&a, &b);
         }
 
-        let iterations = if cfg!(debug_assertions) { 1_000 } else { 100_000 };
+        let iterations = if cfg!(debug_assertions) {
+            1_000
+        } else {
+            100_000
+        };
         let start = Instant::now();
 
         let mut acc = 0.0f32;
@@ -123,9 +135,16 @@ mod tests {
         let elapsed = start.elapsed();
         let avg_ns = (elapsed.as_nanos() as f64) / (iterations as f64);
 
-        println!("⚡ Average 384-dim Cosine Similarity Latency: {:.2} ns (acc: {})", avg_ns, acc);
+        println!(
+            "⚡ Average 384-dim Cosine Similarity Latency: {:.2} ns (acc: {})",
+            avg_ns, acc
+        );
 
-        let budget_ns = if cfg!(debug_assertions) { 100_000.0 } else { 25.0 };
+        let budget_ns = if cfg!(debug_assertions) {
+            100_000.0
+        } else {
+            25.0
+        };
         assert!(
             avg_ns < budget_ns,
             "Vector distance must execute within budget (<25ns in release, <100µs in debug), got: {:.2} ns",

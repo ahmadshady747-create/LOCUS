@@ -96,11 +96,15 @@ static RE_WHILE_PROP: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 static RE_WHILE_PY_LEN: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"\bwhile\s*\(?\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*<\s*len\s*\(\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*\)").unwrap()
+    Regex::new(
+        r"\bwhile\s*\(?\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*<\s*len\s*\(\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*\)",
+    )
+    .unwrap()
 });
 
 static RE_WHILE_ALIAS: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"\bwhile\s*\(?\s*([a-zA-Z_$][a-zA-Z0-9_$]*)\s*<\s*([a-zA-Z_$][a-zA-Z0-9_$]*)").unwrap()
+    Regex::new(r"\bwhile\s*\(?\s*([a-zA-Z_$][a-zA-Z0-9_$]*)\s*<\s*([a-zA-Z_$][a-zA-Z0-9_$]*)")
+        .unwrap()
 });
 
 /// Matches Rust `for i in 0..arr.len()` / `for i in start..arr.len()` / `for i in (0..arr.len()).rev()`.
@@ -142,7 +146,10 @@ static RE_RIGHT_BOUND_ALIAS: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 static RE_RIGHT_BOUND_PY: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"\b([a-zA-Z_][a-zA-Z0-9_]*)\s*=\s*len\s*\(\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*\)\s*-\s*1\b").unwrap()
+    Regex::new(
+        r"\b([a-zA-Z_][a-zA-Z0-9_]*)\s*=\s*len\s*\(\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*\)\s*-\s*1\b",
+    )
+    .unwrap()
 });
 
 /// Matches `if` headers for Python truthiness: `if xs:` or `if xs and ...:`.
@@ -151,9 +158,8 @@ static RE_PY_IF_TRUTHY: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 /// Matches Python early exit on empty: `if not xs: return/raise/continue/break`.
-static RE_PY_IF_NOT: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?m)^([ \t]*)if\s+not\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*:").unwrap()
-});
+static RE_PY_IF_NOT: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?m)^([ \t]*)if\s+not\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*:").unwrap());
 
 /// Matches Python `if len(xs) <op> K:` or `if len(xs) == 0:`.
 static RE_PY_IF_LEN_CONST: LazyLock<Regex> = LazyLock::new(|| {
@@ -197,22 +203,26 @@ static RE_PY_SIMPLE_ALIAS: LazyLock<Regex> = LazyLock::new(|| {
 
 /// Matches `if i < len` / `if i >= len` where `len` is a tracked length alias (`let len = bytes.len()`).
 static RE_BRACE_IDX_ALIAS: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"\bif\s*\(?\s*([a-zA-Z_$][a-zA-Z0-9_$]*)\s*(<|>=)\s*([a-zA-Z_$][a-zA-Z0-9_$]*)\b").unwrap()
+    Regex::new(r"\bif\s*\(?\s*([a-zA-Z_$][a-zA-Z0-9_$]*)\s*(<|>=)\s*([a-zA-Z_$][a-zA-Z0-9_$]*)\b")
+        .unwrap()
 });
 
 /// Matches `if len > i` / `if len <= i` where `len` is a tracked length alias.
 static RE_BRACE_LEN_ALIAS_GT_IDX: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"\bif\s*\(?\s*([a-zA-Z_$][a-zA-Z0-9_$]*)\s*(>|<=)\s*([a-zA-Z_$][a-zA-Z0-9_$]*)\b").unwrap()
+    Regex::new(r"\bif\s*\(?\s*([a-zA-Z_$][a-zA-Z0-9_$]*)\s*(>|<=)\s*([a-zA-Z_$][a-zA-Z0-9_$]*)\b")
+        .unwrap()
 });
 
 /// Matches Python ternary truthiness guard: `<expr> if xs else <alt>`.
-static RE_PY_TERNARY_TRUTHY: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?m)([^\n]+?)\bif\s+([a-zA-Z_][a-zA-Z0-9_]*)\s+else\b").unwrap()
-});
+static RE_PY_TERNARY_TRUTHY: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?m)([^\n]+?)\bif\s+([a-zA-Z_][a-zA-Z0-9_]*)\s+else\b").unwrap());
 
 /// Matches Python ternary length guard: `<expr> if len(xs) > 0 else <alt>`.
 static RE_PY_TERNARY_LEN: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?m)([^\n]+?)\bif\s+len\s*\(\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*\)\s*(>=|>)\s*(\d+)\s+else\b").unwrap()
+    Regex::new(
+        r"(?m)([^\n]+?)\bif\s+len\s*\(\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*\)\s*(>=|>)\s*(\d+)\s+else\b",
+    )
+    .unwrap()
 });
 
 /// Matches Python ternary index guard: `<expr> if i < len(xs) else <alt>`.
@@ -227,7 +237,10 @@ static RE_JS_TERNARY_TRUTHY: LazyLock<Regex> = LazyLock::new(|| {
 
 /// Matches JS/TS ternary length guard: `xs.length > 0 ? <then> : <else>`.
 static RE_JS_TERNARY_LEN: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"\b([a-zA-Z_$][a-zA-Z0-9_$]*)\s*(?:\?\.|\.)\s*length\s*(>=|>)\s*(\d+)\s*\?([^:\n]+):").unwrap()
+    Regex::new(
+        r"\b([a-zA-Z_$][a-zA-Z0-9_$]*)\s*(?:\?\.|\.)\s*length\s*(>=|>)\s*(\d+)\s*\?([^:\n]+):",
+    )
+    .unwrap()
 });
 
 /// Matches JS/TS ternary index guard: `i < xs.length ? <then> : <else>`.
@@ -237,12 +250,18 @@ static RE_JS_TERNARY_IDX: LazyLock<Regex> = LazyLock::new(|| {
 
 /// Matches Rust fixed-size array type annotations (`let mut h: [u32; 8] = ...`, `buf: &[u8; 24]`).
 static RE_RUST_TYPED_ARRAY: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"\b([a-zA-Z_][a-zA-Z0-9_]*)\s*:\s*(?:&(?:mut\s+)?)?\[\s*[a-zA-Z0-9_:<>]+\s*;\s*(\d+)\s*\]").unwrap()
+    Regex::new(
+        r"\b([a-zA-Z_][a-zA-Z0-9_]*)\s*:\s*(?:&(?:mut\s+)?)?\[\s*[a-zA-Z0-9_:<>]+\s*;\s*(\d+)\s*\]",
+    )
+    .unwrap()
 });
 
 /// Matches Rust integer `const NAME: <int> = N;` declarations for symbolic length guard resolution.
 static RE_RUST_CONST_INT: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"\bconst\s+([A-Z][A-Z0-9_]*)\s*:\s*(?:usize|u8|u16|u32|u64|isize|i32|i64)\s*=\s*(\d+)\s*;").unwrap()
+    Regex::new(
+        r"\bconst\s+([A-Z][A-Z0-9_]*)\s*:\s*(?:usize|u8|u16|u32|u64|isize|i32|i64)\s*=\s*(\d+)\s*;",
+    )
+    .unwrap()
 });
 
 /// Matches `if bytes.len() < Self::HEADER_SIZE` / `if bytes.len() >= N as usize`.
@@ -257,12 +276,16 @@ static RE_RUST_FOR_ENUMERATE: LazyLock<Regex> = LazyLock::new(|| {
 
 /// Matches JS/TS array destructuring (including nested `const [[a]] = xs`) from a bare identifier.
 static RE_JS_DESTRUCTURE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"\b(?:const|let|var)\s*\[([^\n;=]+)\]\s*=\s*([a-zA-Z_$][a-zA-Z0-9_$]*)\s*(?:;|//|$)").unwrap()
+    Regex::new(
+        r"\b(?:const|let|var)\s*\[([^\n;=]+)\]\s*=\s*([a-zA-Z_$][a-zA-Z0-9_$]*)\s*(?:;|//|$)",
+    )
+    .unwrap()
 });
 
 /// Matches positive-offset array indexing: `xs[i + 1]`, `bytes[i + 2]`.
 static RE_ARRAY_INDEX_OFFSET: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"([a-zA-Z_$][a-zA-Z0-9_$]*)\s*\[\s*([a-zA-Z_$][a-zA-Z0-9_$]*)\s*\+\s*(\d+)\s*\]").unwrap()
+    Regex::new(r"([a-zA-Z_$][a-zA-Z0-9_$]*)\s*\[\s*([a-zA-Z_$][a-zA-Z0-9_$]*)\s*\+\s*(\d+)\s*\]")
+        .unwrap()
 });
 
 /// Matches constant-upper-bound slice-range indexing: `xs[..2]`, `xs[0..8]`, `xs[..=2]`.
@@ -298,7 +321,8 @@ static RE_PY_POP: LazyLock<Regex> = LazyLock::new(|| {
 
 /// Matches JS/TS optional-chaining indexing `xs?.[0]` / `xs?.[i]`.
 static RE_JS_OPT_CHAIN_IDX: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"([a-zA-Z_$][a-zA-Z0-9_$]*)\s*\?\.\s*\[\s*(-?\d+|[a-zA-Z_$][a-zA-Z0-9_$]*)\s*\]").unwrap()
+    Regex::new(r"([a-zA-Z_$][a-zA-Z0-9_$]*)\s*\?\.\s*\[\s*(-?\d+|[a-zA-Z_$][a-zA-Z0-9_$]*)\s*\]")
+        .unwrap()
 });
 
 /// Matches `let min_len = a.len().min(b.len())` (bounded length alias for both `a` and `b`).
@@ -338,7 +362,10 @@ static RE_RUST_CHUNKS_EXACT_BIND: LazyLock<Regex> = LazyLock::new(|| {
 
 /// Matches `for c in expr.chunks_exact(N) {`.
 static RE_RUST_FOR_CHUNKS_DIRECT: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"\bfor\s+([a-zA-Z_][a-zA-Z0-9_]*)\s+in\s+[^\{\n]*\.\s*chunks_exact\s*\(\s*(\d+)\s*\)\s*\{").unwrap()
+    Regex::new(
+        r"\bfor\s+([a-zA-Z_][a-zA-Z0-9_]*)\s+in\s+[^\{\n]*\.\s*chunks_exact\s*\(\s*(\d+)\s*\)\s*\{",
+    )
+    .unwrap()
 });
 
 /// Matches `for (ac, bc) in a_chunks.zip(b_chunks) {`.
@@ -362,9 +389,8 @@ static RE_BRACE_ALIAS_NAMED_CONST: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 /// Matches numeric literal arms inside `match xs.len() { 8 => ... }` (single-line and multi-line).
-static RE_MATCH_NUM_ARM: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?:^|[{,\n])[ \t]*(\d+)\s*=>").unwrap()
-});
+static RE_MATCH_NUM_ARM: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?:^|[{,\n])[ \t]*(\d+)\s*=>").unwrap());
 
 /// Matches `while ... var + K < (obj.)?target.len()` or `while ... var + K < len_alias`.
 static RE_OFFSET_GUARD_WHILE: LazyLock<Regex> = LazyLock::new(|| {
@@ -377,9 +403,8 @@ static RE_OFFSET_GUARD_IF: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 /// Matches JS/TS `if (...)` header for chained nested length checks (`xs.length && xs[0].length`, `!xs.length || !xs[0].length`).
-static RE_JS_IF_COND: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"\bif\s*\(([^\)\n]+)\)").unwrap()
-});
+static RE_JS_IF_COND: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"\bif\s*\(([^\)\n]+)\)").unwrap());
 
 /// Matches a single JS/TS length term inside an `if (...)` condition:
 /// `(!)? target([idx])?.length (>=|> K)?`.
@@ -399,7 +424,8 @@ static RE_RUST_FOR_CONST: LazyLock<Regex> = LazyLock::new(|| {
 
 /// Matches JS/TS `if (!xs.length)` or `if (xs.length)`.
 static RE_JS_IF_TRUTHY_LEN: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"\bif\s*\(\s*(!)?\s*([a-zA-Z_$][a-zA-Z0-9_$]*)\s*(?:\?\.|\.)\s*length\s*\)").unwrap()
+    Regex::new(r"\bif\s*\(\s*(!)?\s*([a-zA-Z_$][a-zA-Z0-9_$]*)\s*(?:\?\.|\.)\s*length\s*\)")
+        .unwrap()
 });
 
 /// Matches Rust/JS/TS `if i < xs.len()` / `if (i < xs.length)` / `if i >= xs.len()`.
@@ -462,14 +488,10 @@ static RE_LITERAL_INIT: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 /// Python `try:` header
-static RE_PY_TRY: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?m)^([ \t]*)try\s*:").unwrap()
-});
+static RE_PY_TRY: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^([ \t]*)try\s*:").unwrap());
 
 /// JS/TS `try {` header
-static RE_JS_TRY: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"\btry\s*\{").unwrap()
-});
+static RE_JS_TRY: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\btry\s*\{").unwrap());
 
 /// Matches array indexing: `arr[i]`, `arr[0]`, `arr[-1]`.
 static RE_ARRAY_INDEX: LazyLock<Regex> = LazyLock::new(|| {
@@ -604,7 +626,9 @@ impl LoopBoundTracker {
         tracker.multiline_ignored_spans = Self::compute_multiline_ignored_spans(source);
 
         // Keep invariants sorted by body_start for deterministic lookup
-        tracker.invariants.sort_by_key(|inv| (inv.body_start, inv.body_end));
+        tracker
+            .invariants
+            .sort_by_key(|inv| (inv.body_start, inv.body_end));
 
         tracker
     }
@@ -717,7 +741,8 @@ impl LoopBoundTracker {
                 }
             }
             for cap in RE_LEN_ALIAS_MIN_EXPR.captures_iter(source) {
-                if let (Some(m), Some(alias), Some(bound_m)) = (cap.get(0), cap.get(1), cap.get(2)) {
+                if let (Some(m), Some(alias), Some(bound_m)) = (cap.get(0), cap.get(1), cap.get(2))
+                {
                     let scope_end = Self::find_enclosing_scope_end(source, m.end());
                     let bound = bound_m.as_str();
                     let full = m.as_str();
@@ -732,7 +757,9 @@ impl LoopBoundTracker {
                         let resolved: Vec<String> = self
                             .len_aliases
                             .iter()
-                            .filter(|a| a.alias == bound && m.start() >= a.start && m.start() <= a.end)
+                            .filter(|a| {
+                                a.alias == bound && m.start() >= a.start && m.start() <= a.end
+                            })
                             .map(|a| a.target.clone())
                             .collect();
                         for tgt in resolved {
@@ -762,7 +789,8 @@ impl LoopBoundTracker {
                     Ok(v) => v,
                     Err(_) => continue,
                 };
-                let (body_start, body_end) = Self::find_control_body_span(source, m.start(), m.end());
+                let (body_start, body_end) =
+                    Self::find_control_body_span(source, m.start(), m.end());
                 let body = source.get(body_start..body_end).unwrap_or("");
                 match op_m.as_str() {
                     ">" => {
@@ -824,7 +852,8 @@ impl LoopBoundTracker {
                         self.resolve_alias(raw_target, m_full.start())
                     };
                     if let Some(target) = target {
-                        let (body_start, body_end) = Self::find_body_span(source, m_full.end(), len);
+                        let (body_start, body_end) =
+                            Self::find_body_span(source, m_full.end(), len);
                         self.invariants.push(LoopInvariant {
                             target,
                             induction_var: id1_m.as_str().to_string(),
@@ -838,8 +867,10 @@ impl LoopBoundTracker {
 
         // 2. While-loops with `.length` / `.len()`
         for cap in RE_WHILE_PROP.captures_iter(source) {
-            if let (Some(m_full), Some(id_m), Some(target_m)) = (cap.get(0), cap.get(1), cap.get(2)) {
-                let (body_start, body_end) = Self::find_control_body_span(source, m_full.start(), m_full.end());
+            if let (Some(m_full), Some(id_m), Some(target_m)) = (cap.get(0), cap.get(1), cap.get(2))
+            {
+                let (body_start, body_end) =
+                    Self::find_control_body_span(source, m_full.start(), m_full.end());
                 let cond_slice = source.get(m_full.start()..body_start).unwrap_or("");
                 if Self::condition_has_unsound_or(cond_slice) {
                     continue;
@@ -855,8 +886,10 @@ impl LoopBoundTracker {
 
         // 3. Python while-loops with `len(arr)`
         for cap in RE_WHILE_PY_LEN.captures_iter(source) {
-            if let (Some(m_full), Some(id_m), Some(target_m)) = (cap.get(0), cap.get(1), cap.get(2)) {
-                let (body_start, body_end) = Self::find_control_body_span(source, m_full.start(), m_full.end());
+            if let (Some(m_full), Some(id_m), Some(target_m)) = (cap.get(0), cap.get(1), cap.get(2))
+            {
+                let (body_start, body_end) =
+                    Self::find_control_body_span(source, m_full.start(), m_full.end());
                 let cond_slice = source.get(m_full.start()..body_start).unwrap_or("");
                 if Self::condition_has_unsound_or(cond_slice) {
                     continue;
@@ -872,9 +905,11 @@ impl LoopBoundTracker {
 
         // 4. While-loops with length alias (`while i < n`)
         for cap in RE_WHILE_ALIAS.captures_iter(source) {
-            if let (Some(m_full), Some(id_m), Some(alias_m)) = (cap.get(0), cap.get(1), cap.get(2)) {
+            if let (Some(m_full), Some(id_m), Some(alias_m)) = (cap.get(0), cap.get(1), cap.get(2))
+            {
                 if let Some(target) = self.resolve_alias(alias_m.as_str(), m_full.start()) {
-                    let (_, body_end) = Self::find_control_body_span(source, m_full.start(), m_full.end());
+                    let (_, body_end) =
+                        Self::find_control_body_span(source, m_full.start(), m_full.end());
                     self.invariants.push(LoopInvariant {
                         target,
                         induction_var: id_m.as_str().to_string(),
@@ -887,7 +922,8 @@ impl LoopBoundTracker {
 
         // 5. Rust for-in loops with `.len()`
         for cap in RE_RUST_FOR_RANGE.captures_iter(source) {
-            if let (Some(m_full), Some(id_m), Some(target_m)) = (cap.get(0), cap.get(1), cap.get(2)) {
+            if let (Some(m_full), Some(id_m), Some(target_m)) = (cap.get(0), cap.get(1), cap.get(2))
+            {
                 let (body_start, body_end) = Self::find_body_span(source, m_full.end(), len);
                 self.invariants.push(LoopInvariant {
                     target: target_m.as_str().to_string(),
@@ -900,8 +936,10 @@ impl LoopBoundTracker {
 
         // 6. Rust for-in loops with length alias (`for i in 0..n {`, `for check_idx in idx..end_look {`)
         for cap in RE_RUST_FOR_ALIAS.captures_iter(source) {
-            if let (Some(m_full), Some(id_m), Some(alias_m)) = (cap.get(0), cap.get(1), cap.get(2)) {
-                let targets = self.resolve_all_aliases_checked(source, alias_m.as_str(), m_full.start());
+            if let (Some(m_full), Some(id_m), Some(alias_m)) = (cap.get(0), cap.get(1), cap.get(2))
+            {
+                let targets =
+                    self.resolve_all_aliases_checked(source, alias_m.as_str(), m_full.start());
                 if !targets.is_empty() {
                     let brace_pos = m_full.end().saturating_sub(1);
                     let (body_start, body_end) = Self::find_body_span(source, brace_pos, len);
@@ -919,7 +957,8 @@ impl LoopBoundTracker {
 
         // 6b. Rust constant-bounded `for i in A..K {` (checked against known-size arrays with min_len >= K)
         for cap in RE_RUST_FOR_CONST.captures_iter(source) {
-            if let (Some(m_full), Some(id_m), Some(upper_m)) = (cap.get(0), cap.get(1), cap.get(2)) {
+            if let (Some(m_full), Some(id_m), Some(upper_m)) = (cap.get(0), cap.get(1), cap.get(2))
+            {
                 if let Ok(upper_k) = upper_m.as_str().parse::<usize>() {
                     let brace_pos = m_full.end().saturating_sub(1);
                     let (body_start, body_end) = Self::find_body_span(source, brace_pos, len);
@@ -936,7 +975,9 @@ impl LoopBoundTracker {
         // 6c. Rust `for (i, x) in xs.iter().enumerate() {`
         if source.contains("enumerate") {
             for cap in RE_RUST_FOR_ENUMERATE.captures_iter(source) {
-                if let (Some(m_full), Some(var_m), Some(target_m)) = (cap.get(0), cap.get(1), cap.get(2)) {
+                if let (Some(m_full), Some(var_m), Some(target_m)) =
+                    (cap.get(0), cap.get(1), cap.get(2))
+                {
                     let brace_pos = m_full.end().saturating_sub(1);
                     let (body_start, body_end) = Self::find_body_span(source, brace_pos, len);
                     self.invariants.push(LoopInvariant {
@@ -1000,13 +1041,18 @@ impl LoopBoundTracker {
         if source.contains("..") && !self.invariants.is_empty() {
             let mut extra = Vec::new();
             for cap in RE_RUST_FOR_SUBRANGE.captures_iter(source) {
-                if let (Some(m_full), Some(id_m), Some(upper_m)) = (cap.get(0), cap.get(1), cap.get(2)) {
+                if let (Some(m_full), Some(id_m), Some(upper_m)) =
+                    (cap.get(0), cap.get(1), cap.get(2))
+                {
                     let upper = upper_m.as_str();
                     let pos = m_full.start();
                     let brace_pos = m_full.end().saturating_sub(1);
                     let (body_start, body_end) = Self::find_body_span(source, brace_pos, len);
                     for inv in &self.invariants {
-                        if inv.induction_var == upper && pos >= inv.body_start && pos <= inv.body_end {
+                        if inv.induction_var == upper
+                            && pos >= inv.body_start
+                            && pos <= inv.body_end
+                        {
                             extra.push(LoopInvariant {
                                 target: inv.target.clone(),
                                 induction_var: id_m.as_str().to_string(),
@@ -1022,8 +1068,10 @@ impl LoopBoundTracker {
 
         // 7. Python `for i in range([start,] len(arr)[, step]):`
         for cap in RE_PY_FOR_RANGE_LEN.captures_iter(source) {
-            if let (Some(m_full), Some(id_m), Some(target_m)) = (cap.get(0), cap.get(1), cap.get(2)) {
-                let (body_start, body_end) = Self::find_py_body_span(source, m_full.start(), m_full.end());
+            if let (Some(m_full), Some(id_m), Some(target_m)) = (cap.get(0), cap.get(1), cap.get(2))
+            {
+                let (body_start, body_end) =
+                    Self::find_py_body_span(source, m_full.start(), m_full.end());
                 self.invariants.push(LoopInvariant {
                     target: target_m.as_str().to_string(),
                     induction_var: id_m.as_str().to_string(),
@@ -1035,9 +1083,11 @@ impl LoopBoundTracker {
 
         // 8. Python `for i in range([start,] n[, step]):` where `n` is a length alias
         for cap in RE_PY_FOR_RANGE_ALIAS.captures_iter(source) {
-            if let (Some(m_full), Some(id_m), Some(alias_m)) = (cap.get(0), cap.get(1), cap.get(2)) {
+            if let (Some(m_full), Some(id_m), Some(alias_m)) = (cap.get(0), cap.get(1), cap.get(2))
+            {
                 if let Some(target) = self.resolve_alias(alias_m.as_str(), m_full.start()) {
-                    let (body_start, body_end) = Self::find_py_body_span(source, m_full.start(), m_full.end());
+                    let (body_start, body_end) =
+                        Self::find_py_body_span(source, m_full.start(), m_full.end());
                     self.invariants.push(LoopInvariant {
                         target,
                         induction_var: id_m.as_str().to_string(),
@@ -1089,7 +1139,9 @@ impl LoopBoundTracker {
         }
 
         for cap in RE_WHILE_ALIAS.captures_iter(source) {
-            if let (Some(m_full), Some(left_m), Some(right_m)) = (cap.get(0), cap.get(1), cap.get(2)) {
+            if let (Some(m_full), Some(left_m), Some(right_m)) =
+                (cap.get(0), cap.get(1), cap.get(2))
+            {
                 let right_name = right_m.as_str();
                 if let Some(entries) = right_vars.get(right_name) {
                     if let Some((target, _, _)) = entries
@@ -1143,7 +1195,8 @@ impl LoopBoundTracker {
                 let (body_start, body_end) = Self::find_py_body_span(source, m.start(), m.end());
                 let body = source.get(body_start..body_end).unwrap_or("");
                 if Self::body_always_exits(body) {
-                    let scope_end = Self::find_enclosing_scope_end_from(source, m.start(), body_end);
+                    let scope_end =
+                        Self::find_enclosing_scope_end_from(source, m.start(), body_end);
                     self.min_len_guards.push(MinLenGuard {
                         target: target_m.as_str().to_string(),
                         min_len: 1,
@@ -1167,12 +1220,14 @@ impl LoopBoundTracker {
                 let cond_slice = source.get(m.start()..m.end()).unwrap_or("");
                 let body = source.get(body_start..body_end).unwrap_or("");
                 match op_m.as_str() {
-                    ">" if !Self::condition_has_unsound_or(cond_slice) => self.min_len_guards.push(MinLenGuard {
-                        target: target_m.as_str().to_string(),
-                        min_len: k.saturating_add(1),
-                        start: num_m.end(),
-                        end: body_end,
-                    }),
+                    ">" if !Self::condition_has_unsound_or(cond_slice) => {
+                        self.min_len_guards.push(MinLenGuard {
+                            target: target_m.as_str().to_string(),
+                            min_len: k.saturating_add(1),
+                            start: num_m.end(),
+                            end: body_end,
+                        })
+                    }
                     ">=" => self.min_len_guards.push(MinLenGuard {
                         target: target_m.as_str().to_string(),
                         min_len: k,
@@ -1185,8 +1240,12 @@ impl LoopBoundTracker {
                         start: num_m.end(),
                         end: body_end,
                     }),
-                    "!=" if k > 0 && !Self::condition_has_unsound_and(cond_slice) && Self::body_always_exits(body) => {
-                        let scope_end = Self::find_enclosing_scope_end_from(source, m.start(), body_end);
+                    "!=" if k > 0
+                        && !Self::condition_has_unsound_and(cond_slice)
+                        && Self::body_always_exits(body) =>
+                    {
+                        let scope_end =
+                            Self::find_enclosing_scope_end_from(source, m.start(), body_end);
                         self.min_len_guards.push(MinLenGuard {
                             target: target_m.as_str().to_string(),
                             min_len: k,
@@ -1200,8 +1259,12 @@ impl LoopBoundTracker {
                         start: num_m.end(),
                         end: body_end,
                     }),
-                    "==" if k == 0 && !Self::condition_has_unsound_and(cond_slice) && Self::body_always_exits(body) => {
-                        let scope_end = Self::find_enclosing_scope_end_from(source, m.start(), body_end);
+                    "==" if k == 0
+                        && !Self::condition_has_unsound_and(cond_slice)
+                        && Self::body_always_exits(body) =>
+                    {
+                        let scope_end =
+                            Self::find_enclosing_scope_end_from(source, m.start(), body_end);
                         self.min_len_guards.push(MinLenGuard {
                             target: target_m.as_str().to_string(),
                             min_len: 1,
@@ -1209,8 +1272,11 @@ impl LoopBoundTracker {
                             end: scope_end,
                         });
                     }
-                    "<" if !Self::condition_has_unsound_and(cond_slice) && Self::body_always_exits(body) => {
-                        let scope_end = Self::find_enclosing_scope_end_from(source, m.start(), body_end);
+                    "<" if !Self::condition_has_unsound_and(cond_slice)
+                        && Self::body_always_exits(body) =>
+                    {
+                        let scope_end =
+                            Self::find_enclosing_scope_end_from(source, m.start(), body_end);
                         self.min_len_guards.push(MinLenGuard {
                             target: target_m.as_str().to_string(),
                             min_len: k,
@@ -1218,8 +1284,11 @@ impl LoopBoundTracker {
                             end: scope_end,
                         });
                     }
-                    "<=" if !Self::condition_has_unsound_and(cond_slice) && Self::body_always_exits(body) => {
-                        let scope_end = Self::find_enclosing_scope_end_from(source, m.start(), body_end);
+                    "<=" if !Self::condition_has_unsound_and(cond_slice)
+                        && Self::body_always_exits(body) =>
+                    {
+                        let scope_end =
+                            Self::find_enclosing_scope_end_from(source, m.start(), body_end);
                         self.min_len_guards.push(MinLenGuard {
                             target: target_m.as_str().to_string(),
                             min_len: k.saturating_add(1),
@@ -1247,7 +1316,8 @@ impl LoopBoundTracker {
                         end: body_end,
                     });
                 } else if op_m.as_str() == ">=" && Self::body_always_exits(body) {
-                    let scope_end = Self::find_enclosing_scope_end_from(source, m.start(), body_end);
+                    let scope_end =
+                        Self::find_enclosing_scope_end_from(source, m.start(), body_end);
                     self.index_guards.push(IndexGuard {
                         target: target_m.as_str().to_string(),
                         index_var: idx_m.as_str().to_string(),
@@ -1273,7 +1343,8 @@ impl LoopBoundTracker {
                         end: body_end,
                     });
                 } else if op_m.as_str() == "<=" && Self::body_always_exits(body) {
-                    let scope_end = Self::find_enclosing_scope_end_from(source, m.start(), body_end);
+                    let scope_end =
+                        Self::find_enclosing_scope_end_from(source, m.start(), body_end);
                     self.index_guards.push(IndexGuard {
                         target: target_m.as_str().to_string(),
                         index_var: idx_m.as_str().to_string(),
@@ -1288,7 +1359,8 @@ impl LoopBoundTracker {
         for cap in RE_BRACE_IS_EMPTY.captures_iter(source) {
             if let (Some(m), Some(target_m)) = (cap.get(0), cap.get(2)) {
                 let negated = cap.get(1).is_some();
-                let (body_start, body_end) = Self::find_control_body_span(source, m.start(), m.end());
+                let (body_start, body_end) =
+                    Self::find_control_body_span(source, m.start(), m.end());
                 let cond_slice = source.get(m.start()..body_start).unwrap_or("");
                 let body = source.get(body_start..body_end).unwrap_or("");
                 if negated {
@@ -1300,7 +1372,9 @@ impl LoopBoundTracker {
                             end: body_end,
                         });
                     }
-                } else if !Self::condition_has_unsound_and(cond_slice) && Self::body_always_exits(body) {
+                } else if !Self::condition_has_unsound_and(cond_slice)
+                    && Self::body_always_exits(body)
+                {
                     let scope_end = Self::find_enclosing_scope_end(source, body_end);
                     self.min_len_guards.push(MinLenGuard {
                         target: target_m.as_str().to_string(),
@@ -1309,13 +1383,15 @@ impl LoopBoundTracker {
                         end: scope_end,
                     });
                 } else if !Self::condition_has_unsound_and(cond_slice) {
-                    if let Some((else_start, else_end)) = Self::find_else_chain_span(source, body_end) {
-                    self.min_len_guards.push(MinLenGuard {
-                        target: target_m.as_str().to_string(),
-                        min_len: 1,
-                        start: else_start,
-                        end: else_end,
-                    });
+                    if let Some((else_start, else_end)) =
+                        Self::find_else_chain_span(source, body_end)
+                    {
+                        self.min_len_guards.push(MinLenGuard {
+                            target: target_m.as_str().to_string(),
+                            min_len: 1,
+                            start: else_start,
+                            end: else_end,
+                        });
                     }
                 }
             }
@@ -1330,29 +1406,40 @@ impl LoopBoundTracker {
                     Ok(v) => v,
                     Err(_) => continue,
                 };
-                let (body_start, body_end) = Self::find_control_body_span(source, m.start(), m.end());
+                let (body_start, body_end) =
+                    Self::find_control_body_span(source, m.start(), m.end());
                 let cond_slice = source.get(m.start()..body_start).unwrap_or("");
                 let body = source.get(body_start..body_end).unwrap_or("");
                 match op_m.as_str() {
-                    ">" if !Self::condition_has_unsound_or(cond_slice) => self.min_len_guards.push(MinLenGuard {
-                        target: target_m.as_str().to_string(),
-                        min_len: k.saturating_add(1),
-                        start: m.end(),
-                        end: body_end,
-                    }),
-                    ">=" if !Self::condition_has_unsound_or(cond_slice) => self.min_len_guards.push(MinLenGuard {
-                        target: target_m.as_str().to_string(),
-                        min_len: k,
-                        start: m.end(),
-                        end: body_end,
-                    }),
-                    "!=" | "!==" if k == 0 && !Self::condition_has_unsound_or(cond_slice) => self.min_len_guards.push(MinLenGuard {
-                        target: target_m.as_str().to_string(),
-                        min_len: 1,
-                        start: m.end(),
-                        end: body_end,
-                    }),
-                    "==" | "===" if k == 0 && !Self::condition_has_unsound_and(cond_slice) && Self::body_always_exits(body) => {
+                    ">" if !Self::condition_has_unsound_or(cond_slice) => {
+                        self.min_len_guards.push(MinLenGuard {
+                            target: target_m.as_str().to_string(),
+                            min_len: k.saturating_add(1),
+                            start: m.end(),
+                            end: body_end,
+                        })
+                    }
+                    ">=" if !Self::condition_has_unsound_or(cond_slice) => {
+                        self.min_len_guards.push(MinLenGuard {
+                            target: target_m.as_str().to_string(),
+                            min_len: k,
+                            start: m.end(),
+                            end: body_end,
+                        })
+                    }
+                    "!=" | "!==" if k == 0 && !Self::condition_has_unsound_or(cond_slice) => {
+                        self.min_len_guards.push(MinLenGuard {
+                            target: target_m.as_str().to_string(),
+                            min_len: 1,
+                            start: m.end(),
+                            end: body_end,
+                        })
+                    }
+                    "==" | "==="
+                        if k == 0
+                            && !Self::condition_has_unsound_and(cond_slice)
+                            && Self::body_always_exits(body) =>
+                    {
                         let scope_end = Self::find_enclosing_scope_end(source, body_end);
                         self.min_len_guards.push(MinLenGuard {
                             target: target_m.as_str().to_string(),
@@ -1361,7 +1448,9 @@ impl LoopBoundTracker {
                             end: scope_end,
                         });
                     }
-                    "<" if !Self::condition_has_unsound_and(cond_slice) && Self::body_always_exits(body) => {
+                    "<" if !Self::condition_has_unsound_and(cond_slice)
+                        && Self::body_always_exits(body) =>
+                    {
                         let scope_end = Self::find_enclosing_scope_end(source, body_end);
                         self.min_len_guards.push(MinLenGuard {
                             target: target_m.as_str().to_string(),
@@ -1370,7 +1459,9 @@ impl LoopBoundTracker {
                             end: scope_end,
                         });
                     }
-                    "<=" if !Self::condition_has_unsound_and(cond_slice) && Self::body_always_exits(body) => {
+                    "<=" if !Self::condition_has_unsound_and(cond_slice)
+                        && Self::body_always_exits(body) =>
+                    {
                         let scope_end = Self::find_enclosing_scope_end(source, body_end);
                         self.min_len_guards.push(MinLenGuard {
                             target: target_m.as_str().to_string(),
@@ -1393,7 +1484,8 @@ impl LoopBoundTracker {
                     Ok(v) => v,
                     Err(_) => continue,
                 };
-                let (body_start, body_end) = Self::find_control_body_span(source, m.start(), m.end());
+                let (body_start, body_end) =
+                    Self::find_control_body_span(source, m.start(), m.end());
                 let body = source.get(body_start..body_end).unwrap_or("");
                 match op_m.as_str() {
                     "<" => self.min_len_guards.push(MinLenGuard {
@@ -1450,7 +1542,8 @@ impl LoopBoundTracker {
         if source.contains("while ") {
             for cap in RE_PY_WHILE_TRUTHY.captures_iter(source) {
                 if let (Some(m), Some(target_m)) = (cap.get(0), cap.get(2)) {
-                    let (body_start, body_end) = Self::find_py_body_span(source, m.start(), m.end());
+                    let (body_start, body_end) =
+                        Self::find_py_body_span(source, m.start(), m.end());
                     self.min_len_guards.push(MinLenGuard {
                         target: target_m.as_str().to_string(),
                         min_len: 1,
@@ -1465,7 +1558,8 @@ impl LoopBoundTracker {
         for cap in RE_JS_IF_TRUTHY_LEN.captures_iter(source) {
             if let (Some(m), Some(target_m)) = (cap.get(0), cap.get(2)) {
                 let negated = cap.get(1).is_some();
-                let (body_start, body_end) = Self::find_control_body_span(source, m.start(), m.end());
+                let (body_start, body_end) =
+                    Self::find_control_body_span(source, m.start(), m.end());
                 let body = source.get(body_start..body_end).unwrap_or("");
                 if !negated {
                     self.min_len_guards.push(MinLenGuard {
@@ -1501,7 +1595,8 @@ impl LoopBoundTracker {
                 if has_and && has_or {
                     continue; // Mixed boolean ops: do not assume soundness
                 }
-                let (body_start, body_end) = Self::find_control_body_span(source, m.start(), m.end());
+                let (body_start, body_end) =
+                    Self::find_control_body_span(source, m.start(), m.end());
                 let body = source.get(body_start..body_end).unwrap_or("");
                 if has_and {
                     // Positive conjunction: all non-negated `.length` terms hold in `then` body
@@ -1509,7 +1604,10 @@ impl LoopBoundTracker {
                     let mut search_from = 0usize;
                     for part in cond.split("&&") {
                         let trimmed = part.trim();
-                        let part_rel = cond[search_from..].find(trimmed).map(|p| search_from + p).unwrap_or(search_from);
+                        let part_rel = cond[search_from..]
+                            .find(trimmed)
+                            .map(|p| search_from + p)
+                            .unwrap_or(search_from);
                         let part_end_abs = cond_m.start() + part_rel + trimmed.len();
                         search_from = part_rel + trimmed.len();
                         if let Some(tcap) = RE_JS_LEN_TERM.captures(trimmed) {
@@ -1520,7 +1618,11 @@ impl LoopBoundTracker {
                             let min_len = match (tcap.get(3), tcap.get(4)) {
                                 (Some(op), Some(num)) => {
                                     let k = num.as_str().parse::<usize>().unwrap_or(0);
-                                    if op.as_str() == ">" { k.saturating_add(1) } else { k }
+                                    if op.as_str() == ">" {
+                                        k.saturating_add(1)
+                                    } else {
+                                        k
+                                    }
                                 }
                                 _ => 1,
                             };
@@ -1542,7 +1644,10 @@ impl LoopBoundTracker {
                     let mut search_from = 0usize;
                     for part in cond.split("||") {
                         let trimmed = part.trim();
-                        let part_rel = cond[search_from..].find(trimmed).map(|p| search_from + p).unwrap_or(search_from);
+                        let part_rel = cond[search_from..]
+                            .find(trimmed)
+                            .map(|p| search_from + p)
+                            .unwrap_or(search_from);
                         let part_end_abs = cond_m.start() + part_rel + trimmed.len();
                         search_from = part_rel + trimmed.len();
                         if let Some(tcap) = RE_JS_LEN_TERM.captures(trimmed) {
@@ -1575,7 +1680,8 @@ impl LoopBoundTracker {
             if let (Some(m), Some(idx_m), Some(op_m), Some(target_m)) =
                 (cap.get(0), cap.get(1), cap.get(2), cap.get(3))
             {
-                let (body_start, body_end) = Self::find_control_body_span(source, m.start(), m.end());
+                let (body_start, body_end) =
+                    Self::find_control_body_span(source, m.start(), m.end());
                 let cond_slice = source.get(m.start()..body_start).unwrap_or("");
                 let body = source.get(body_start..body_end).unwrap_or("");
                 if op_m.as_str() == "<" && !Self::condition_has_unsound_or(cond_slice) {
@@ -1632,7 +1738,8 @@ impl LoopBoundTracker {
                             }
                             "<" if Self::body_always_exits(body) => {
                                 if k > 0 {
-                                    let scope_end = Self::find_enclosing_scope_end(source, body_end);
+                                    let scope_end =
+                                        Self::find_enclosing_scope_end(source, body_end);
                                     self.min_len_guards.push(MinLenGuard {
                                         target,
                                         min_len: k,
@@ -1664,7 +1771,8 @@ impl LoopBoundTracker {
                     (cap.get(0), cap.get(1), cap.get(2), cap.get(3))
                 {
                     if let Some(&k) = self.const_usizes.get(const_m.as_str()) {
-                        let targets = self.resolve_all_aliases_checked(source, alias_m.as_str(), m.start());
+                        let targets =
+                            self.resolve_all_aliases_checked(source, alias_m.as_str(), m.start());
                         if targets.is_empty() {
                             continue;
                         }
@@ -1686,7 +1794,8 @@ impl LoopBoundTracker {
                                     end: body_end,
                                 }),
                                 "<" if k > 0 && Self::body_always_exits(body) => {
-                                    let scope_end = Self::find_enclosing_scope_end(source, body_end);
+                                    let scope_end =
+                                        Self::find_enclosing_scope_end(source, body_end);
                                     self.min_len_guards.push(MinLenGuard {
                                         target,
                                         min_len: k,
@@ -1695,7 +1804,8 @@ impl LoopBoundTracker {
                                     });
                                 }
                                 "<=" if Self::body_always_exits(body) => {
-                                    let scope_end = Self::find_enclosing_scope_end(source, body_end);
+                                    let scope_end =
+                                        Self::find_enclosing_scope_end(source, body_end);
                                     self.min_len_guards.push(MinLenGuard {
                                         target,
                                         min_len: k.saturating_add(1),
@@ -1716,10 +1826,13 @@ impl LoopBoundTracker {
         if source.contains('+') {
             if source.contains("while ") {
                 for cap in RE_OFFSET_GUARD_WHILE.captures_iter(source) {
-                    let (Some(m), Some(var_m), Some(k_m)) = (cap.get(0), cap.get(1), cap.get(2)) else {
+                    let (Some(m), Some(var_m), Some(k_m)) = (cap.get(0), cap.get(1), cap.get(2))
+                    else {
                         continue;
                     };
-                    let Ok(k) = k_m.as_str().parse::<usize>() else { continue };
+                    let Ok(k) = k_m.as_str().parse::<usize>() else {
+                        continue;
+                    };
                     if k == 0 {
                         continue;
                     }
@@ -1733,7 +1846,8 @@ impl LoopBoundTracker {
                     if targets.is_empty() {
                         continue;
                     }
-                    let (body_start, body_end) = Self::find_control_body_span(source, m.start(), m.end());
+                    let (body_start, body_end) =
+                        Self::find_control_body_span(source, m.start(), m.end());
                     let cond_slice = source.get(m.start()..body_start).unwrap_or("");
                     if cond_slice.contains("||") {
                         continue;
@@ -1762,14 +1876,17 @@ impl LoopBoundTracker {
                     else {
                         continue;
                     };
-                    let Ok(k) = k_m.as_str().parse::<usize>() else { continue };
+                    let Ok(k) = k_m.as_str().parse::<usize>() else {
+                        continue;
+                    };
                     if k == 0 {
                         continue;
                     }
                     let targets = if let Some(tgt_m) = cap.get(4) {
                         vec![tgt_m.as_str().to_string()]
                     } else if let Some(alias_m) = cap.get(5) {
-                        let resolved = self.resolve_all_aliases_checked(source, alias_m.as_str(), m.start());
+                        let resolved =
+                            self.resolve_all_aliases_checked(source, alias_m.as_str(), m.start());
                         if !resolved.is_empty() {
                             resolved
                         } else {
@@ -1791,7 +1908,8 @@ impl LoopBoundTracker {
                     if targets.is_empty() {
                         continue;
                     }
-                    let (body_start, body_end) = Self::find_control_body_span(source, m.start(), m.end());
+                    let (body_start, body_end) =
+                        Self::find_control_body_span(source, m.start(), m.end());
                     let cond_slice = source.get(m.start()..body_start).unwrap_or("");
                     let body = source.get(body_start..body_end).unwrap_or("");
                     match op_m.as_str() {
@@ -1812,7 +1930,9 @@ impl LoopBoundTracker {
                                 });
                             }
                         }
-                        ">=" if !Self::condition_has_unsound_and(cond_slice) && Self::body_always_exits(body) => {
+                        ">=" if !Self::condition_has_unsound_and(cond_slice)
+                            && Self::body_always_exits(body) =>
+                        {
                             let scope_end = Self::find_enclosing_scope_end(source, body_end);
                             for target in targets {
                                 self.index_guards.push(IndexGuard {
@@ -1841,19 +1961,25 @@ impl LoopBoundTracker {
             if let (Some(m), Some(idx_m), Some(op_m), Some(alias_m)) =
                 (cap.get(0), cap.get(1), cap.get(2), cap.get(3))
             {
-                if let Some(target) = self.resolve_alias_checked(source, alias_m.as_str(), m.start()) {
+                if let Some(target) =
+                    self.resolve_alias_checked(source, alias_m.as_str(), m.start())
+                {
                     let (body_start, body_end) =
                         Self::find_control_body_span(source, m.start(), m.end());
                     let cond_slice = source.get(m.start()..body_start).unwrap_or("");
                     let body = source.get(body_start..body_end).unwrap_or("");
                     match op_m.as_str() {
-                        "<" if !Self::condition_has_unsound_or(cond_slice) => self.index_guards.push(IndexGuard {
-                            target,
-                            index_var: idx_m.as_str().to_string(),
-                            start: m.end(),
-                            end: body_end,
-                        }),
-                        ">=" if !Self::condition_has_unsound_and(cond_slice) && Self::body_always_exits(body) => {
+                        "<" if !Self::condition_has_unsound_or(cond_slice) => {
+                            self.index_guards.push(IndexGuard {
+                                target,
+                                index_var: idx_m.as_str().to_string(),
+                                start: m.end(),
+                                end: body_end,
+                            })
+                        }
+                        ">=" if !Self::condition_has_unsound_and(cond_slice)
+                            && Self::body_always_exits(body) =>
+                        {
                             let scope_end = Self::find_enclosing_scope_end(source, body_end);
                             self.index_guards.push(IndexGuard {
                                 target,
@@ -1873,7 +1999,9 @@ impl LoopBoundTracker {
             if let (Some(m), Some(alias_m), Some(op_m), Some(idx_m)) =
                 (cap.get(0), cap.get(1), cap.get(2), cap.get(3))
             {
-                if let Some(target) = self.resolve_alias_checked(source, alias_m.as_str(), m.start()) {
+                if let Some(target) =
+                    self.resolve_alias_checked(source, alias_m.as_str(), m.start())
+                {
                     let (body_start, body_end) =
                         Self::find_control_body_span(source, m.start(), m.end());
                     let body = source.get(body_start..body_end).unwrap_or("");
@@ -1903,7 +2031,10 @@ impl LoopBoundTracker {
         for cap in RE_PY_TERNARY_TRUTHY.captures_iter(source) {
             if let (Some(prefix_m), Some(target_m)) = (cap.get(1), cap.get(2)) {
                 let prefix_trim = prefix_m.as_str().trim();
-                if !prefix_trim.is_empty() && !prefix_trim.starts_with('#') && !prefix_trim.starts_with("//") {
+                if !prefix_trim.is_empty()
+                    && !prefix_trim.starts_with('#')
+                    && !prefix_trim.starts_with("//")
+                {
                     self.min_len_guards.push(MinLenGuard {
                         target: target_m.as_str().to_string(),
                         min_len: 1,
@@ -1918,7 +2049,10 @@ impl LoopBoundTracker {
                 (cap.get(1), cap.get(2), cap.get(3), cap.get(4))
             {
                 let prefix_trim = prefix_m.as_str().trim();
-                if !prefix_trim.is_empty() && !prefix_trim.starts_with('#') && !prefix_trim.starts_with("//") {
+                if !prefix_trim.is_empty()
+                    && !prefix_trim.starts_with('#')
+                    && !prefix_trim.starts_with("//")
+                {
                     if let Ok(n) = num_m.as_str().parse::<usize>() {
                         let min_len = if op_m.as_str() == ">" { n + 1 } else { n };
                         if min_len > 0 {
@@ -1938,7 +2072,10 @@ impl LoopBoundTracker {
                 (cap.get(1), cap.get(2), cap.get(3))
             {
                 let prefix_trim = prefix_m.as_str().trim();
-                if !prefix_trim.is_empty() && !prefix_trim.starts_with('#') && !prefix_trim.starts_with("//") {
+                if !prefix_trim.is_empty()
+                    && !prefix_trim.starts_with('#')
+                    && !prefix_trim.starts_with("//")
+                {
                     self.index_guards.push(IndexGuard {
                         target: target_m.as_str().to_string(),
                         index_var: idx_m.as_str().to_string(),
@@ -1993,7 +2130,8 @@ impl LoopBoundTracker {
             if let (Some(m), Some(target_m), Some(op_m), Some(idx_m)) =
                 (cap.get(0), cap.get(1), cap.get(2), cap.get(3))
             {
-                let (body_start, body_end) = Self::find_control_body_span(source, m.start(), m.end());
+                let (body_start, body_end) =
+                    Self::find_control_body_span(source, m.start(), m.end());
                 let body = source.get(body_start..body_end).unwrap_or("");
                 if op_m.as_str() == ">" {
                     self.index_guards.push(IndexGuard {
@@ -2020,8 +2158,10 @@ impl LoopBoundTracker {
         // 1. Rust `if let Some(pos) = target.iter().position(...)` / `rposition(...)`
         if source.contains("position(") {
             for cap in RE_RUST_ITER_POSITION.captures_iter(source) {
-                if let (Some(m), Some(pos_m), Some(target_m)) = (cap.get(0), cap.get(1), cap.get(2)) {
-                    let (body_start, body_end) = Self::find_control_body_span(source, m.start(), m.end());
+                if let (Some(m), Some(pos_m), Some(target_m)) = (cap.get(0), cap.get(1), cap.get(2))
+                {
+                    let (body_start, body_end) =
+                        Self::find_control_body_span(source, m.start(), m.end());
                     if body_end > body_start {
                         self.index_guards.push(IndexGuard {
                             target: target_m.as_str().to_string(),
@@ -2038,7 +2178,9 @@ impl LoopBoundTracker {
         if source.contains("..") && !self.index_guards.is_empty() {
             let mut extra = Vec::new();
             for cap in RE_RUST_FOR_SUBRANGE.captures_iter(source) {
-                if let (Some(m_full), Some(id_m), Some(upper_m)) = (cap.get(0), cap.get(1), cap.get(2)) {
+                if let (Some(m_full), Some(id_m), Some(upper_m)) =
+                    (cap.get(0), cap.get(1), cap.get(2))
+                {
                     let upper = upper_m.as_str();
                     let pos = m_full.start();
                     let brace_pos = m_full.end().saturating_sub(1);
@@ -2108,8 +2250,13 @@ impl LoopBoundTracker {
         }
         let pos = amp_pos?;
         let mask_clean = s[pos + 1..].trim();
-        let parsed = if let Some(hex) = mask_clean.strip_prefix("0x").or_else(|| mask_clean.strip_prefix("0X")) {
-            let hex_digits = hex.trim_end_matches(|c: char| !c.is_ascii_hexdigit() && c != '_').replace('_', "");
+        let parsed = if let Some(hex) = mask_clean
+            .strip_prefix("0x")
+            .or_else(|| mask_clean.strip_prefix("0X"))
+        {
+            let hex_digits = hex
+                .trim_end_matches(|c: char| !c.is_ascii_hexdigit() && c != '_')
+                .replace('_', "");
             usize::from_str_radix(&hex_digits, 16).ok()
         } else {
             let dec_digits = mask_clean
@@ -2160,7 +2307,11 @@ impl LoopBoundTracker {
                 });
             } else if let (Some(t), Some(op), Some(num)) = (cap.get(2), cap.get(3), cap.get(4)) {
                 if let Ok(k) = num.as_str().parse::<usize>() {
-                    let min_len = if op.as_str() == ">" { k.saturating_add(1) } else { k };
+                    let min_len = if op.as_str() == ">" {
+                        k.saturating_add(1)
+                    } else {
+                        k
+                    };
                     self.min_len_guards.push(MinLenGuard {
                         target: t.as_str().to_string(),
                         min_len,
@@ -2170,7 +2321,11 @@ impl LoopBoundTracker {
                 }
             } else if let (Some(t), Some(op), Some(num)) = (cap.get(5), cap.get(6), cap.get(7)) {
                 if let Ok(k) = num.as_str().parse::<usize>() {
-                    let min_len = if op.as_str() == ">" { k.saturating_add(1) } else { k };
+                    let min_len = if op.as_str() == ">" {
+                        k.saturating_add(1)
+                    } else {
+                        k
+                    };
                     self.min_len_guards.push(MinLenGuard {
                         target: t.as_str().to_string(),
                         min_len,
@@ -2201,7 +2356,8 @@ impl LoopBoundTracker {
         for cap in RE_MATCH_GUARD_IDX.captures_iter(source) {
             if let (Some(m), Some(idx_m)) = (cap.get(0), cap.get(1)) {
                 if let Some(target_m) = cap.get(2).or_else(|| cap.get(3)) {
-                    let (arm_start, arm_end) = Self::find_match_arm_span(source, m.start(), m.end());
+                    let (arm_start, arm_end) =
+                        Self::find_match_arm_span(source, m.start(), m.end());
                     self.index_guards.push(IndexGuard {
                         target: target_m.as_str().to_string(),
                         index_var: idx_m.as_str().to_string(),
@@ -2227,7 +2383,11 @@ impl LoopBoundTracker {
                 });
             } else if let (Some(t), Some(op), Some(num)) = (cap.get(2), cap.get(3), cap.get(4)) {
                 if let Ok(k) = num.as_str().parse::<usize>() {
-                    let min_len = if op.as_str() == ">" { k.saturating_add(1) } else { k };
+                    let min_len = if op.as_str() == ">" {
+                        k.saturating_add(1)
+                    } else {
+                        k
+                    };
                     self.min_len_guards.push(MinLenGuard {
                         target: t.as_str().to_string(),
                         min_len,
@@ -2237,7 +2397,11 @@ impl LoopBoundTracker {
                 }
             } else if let (Some(t), Some(op), Some(num)) = (cap.get(5), cap.get(6), cap.get(7)) {
                 if let Ok(k) = num.as_str().parse::<usize>() {
-                    let min_len = if op.as_str() == ">" { k.saturating_add(1) } else { k };
+                    let min_len = if op.as_str() == ">" {
+                        k.saturating_add(1)
+                    } else {
+                        k
+                    };
                     self.min_len_guards.push(MinLenGuard {
                         target: t.as_str().to_string(),
                         min_len,
@@ -2271,13 +2435,18 @@ impl LoopBoundTracker {
                         let (Some(am), Some(num_m)) = (arm_cap.get(0), arm_cap.get(1)) else {
                             continue;
                         };
-                        let Ok(k) = num_m.as_str().parse::<usize>() else { continue };
+                        let Ok(k) = num_m.as_str().parse::<usize>() else {
+                            continue;
+                        };
                         if k == 0 {
                             continue;
                         }
                         let abs_arrow_end = body_start + am.end();
-                        let (arm_start, arm_end) =
-                            Self::find_match_arm_span(source, body_start + am.start(), abs_arrow_end);
+                        let (arm_start, arm_end) = Self::find_match_arm_span(
+                            source,
+                            body_start + am.start(),
+                            abs_arrow_end,
+                        );
                         self.min_len_guards.push(MinLenGuard {
                             target: target_m.as_str().to_string(),
                             min_len: k,
@@ -2365,7 +2534,8 @@ impl LoopBoundTracker {
                     if let Ok(n) = num_m.as_str().parse::<usize>() {
                         if n > 0 {
                             let brace_pos = m.end().saturating_sub(1);
-                            let (body_start, body_end) = Self::find_body_span(source, brace_pos, source.len());
+                            let (body_start, body_end) =
+                                Self::find_body_span(source, brace_pos, source.len());
                             self.min_len_guards.push(MinLenGuard {
                                 target: var_m.as_str().to_string(),
                                 min_len: n,
@@ -2382,7 +2552,8 @@ impl LoopBoundTracker {
                         (cap.get(0), cap.get(1), cap.get(2), cap.get(3), cap.get(4))
                     {
                         let brace_pos = m.end().saturating_sub(1);
-                        let (body_start, body_end) = Self::find_body_span(source, brace_pos, source.len());
+                        let (body_start, body_end) =
+                            Self::find_body_span(source, brace_pos, source.len());
                         if let Some(n1) = lookup_chunk(i1.as_str(), m.start()) {
                             self.min_len_guards.push(MinLenGuard {
                                 target: v1.as_str().to_string(),
@@ -2406,7 +2577,8 @@ impl LoopBoundTracker {
                         (cap.get(0), cap.get(1), cap.get(2), cap.get(3), cap.get(4))
                     {
                         let brace_pos = m.end().saturating_sub(1);
-                        let (body_start, body_end) = Self::find_body_span(source, brace_pos, source.len());
+                        let (body_start, body_end) =
+                            Self::find_body_span(source, brace_pos, source.len());
                         if let Some(n1) = lookup_chunk(i1.as_str(), m.start()) {
                             self.min_len_guards.push(MinLenGuard {
                                 target: v1.as_str().to_string(),
@@ -2429,7 +2601,8 @@ impl LoopBoundTracker {
                     if let (Some(m), Some(v1), Some(i1)) = (cap.get(0), cap.get(1), cap.get(2)) {
                         if let Some(n1) = lookup_chunk(i1.as_str(), m.start()) {
                             let brace_pos = m.end().saturating_sub(1);
-                            let (body_start, body_end) = Self::find_body_span(source, brace_pos, source.len());
+                            let (body_start, body_end) =
+                                Self::find_body_span(source, brace_pos, source.len());
                             self.min_len_guards.push(MinLenGuard {
                                 target: v1.as_str().to_string(),
                                 min_len: n1,
@@ -2552,7 +2725,10 @@ impl LoopBoundTracker {
                     if trimmed.is_empty() || trimmed.starts_with('#') {
                         continue;
                     }
-                    let line_indent = clean.chars().take_while(|c| *c == ' ' || *c == '\t').count();
+                    let line_indent = clean
+                        .chars()
+                        .take_while(|c| *c == ' ' || *c == '\t')
+                        .count();
                     if line_indent < try_indent {
                         break;
                     }
@@ -2679,7 +2855,11 @@ impl LoopBoundTracker {
 
     /// Finds the body span for a control statement (`if` / `while`) supporting both
     /// brace-delimited (`{ ... }`) and Python colon-indented (`: ...`) syntax.
-    fn find_control_body_span(source: &str, header_start: usize, after_match: usize) -> (usize, usize) {
+    fn find_control_body_span(
+        source: &str,
+        header_start: usize,
+        after_match: usize,
+    ) -> (usize, usize) {
         let bytes = source.as_bytes();
         let len = bytes.len();
         let mut i = after_match;
@@ -2724,7 +2904,11 @@ impl LoopBoundTracker {
     }
 
     /// Finds the span of a match arm body after `=>` or `:`.
-    fn find_match_arm_span(source: &str, header_start: usize, after_arrow: usize) -> (usize, usize) {
+    fn find_match_arm_span(
+        source: &str,
+        header_start: usize,
+        after_arrow: usize,
+    ) -> (usize, usize) {
         let bytes = source.as_bytes();
         let len = bytes.len();
         if source.get(..after_arrow).is_some_and(|s| s.ends_with(':')) {
@@ -2804,7 +2988,10 @@ impl LoopBoundTracker {
                 offset = (line_end + 1).min(len);
                 continue;
             }
-            let indent = clean.chars().take_while(|c| *c == ' ' || *c == '\t').count();
+            let indent = clean
+                .chars()
+                .take_while(|c| *c == ' ' || *c == '\t')
+                .count();
             if indent <= base_indent {
                 return (body_start, offset);
             }
@@ -2870,7 +3057,10 @@ impl LoopBoundTracker {
             let clean = line.trim_end_matches('\r');
             let trimmed = clean.trim();
             if !trimmed.is_empty() && !trimmed.starts_with('#') {
-                let indent = clean.chars().take_while(|c| *c == ' ' || *c == '\t').count();
+                let indent = clean
+                    .chars()
+                    .take_while(|c| *c == ' ' || *c == '\t')
+                    .count();
                 if indent < guard_indent {
                     return cur;
                 }
@@ -2971,7 +3161,10 @@ impl LoopBoundTracker {
             let clean = line.trim_end_matches('\r');
             let trimmed = clean.trim();
             if !trimmed.is_empty() && !trimmed.starts_with('#') {
-                let indent = clean.chars().take_while(|c| *c == ' ' || *c == '\t').count();
+                let indent = clean
+                    .chars()
+                    .take_while(|c| *c == ' ' || *c == '\t')
+                    .count();
                 if indent < cur_indent {
                     return cur;
                 }
@@ -3107,14 +3300,14 @@ impl LoopBoundTracker {
         // Hunt Round 12: Rust `mem::swap(&mut target, ...)` / tuple & destructuring rebind `(xs, ys) = ...` / `[xs, ys] = ...` / `xs, ys = ...`
         if between.contains("mem::swap(") {
             let swap_pat = format!("&mut {}", target);
-            if between.lines().any(|l| l.contains("mem::swap(") && l.contains(swap_pat.as_str())) {
+            if between
+                .lines()
+                .any(|l| l.contains("mem::swap(") && l.contains(swap_pat.as_str()))
+            {
                 return true;
             }
         }
-        if Self::has_destructuring_rebind(between, target) {
-            return true;
-        }
-        false
+        Self::has_destructuring_rebind(between, target)
     }
 
     /// Returns `true` if `var` is rebound via tuple or array destructuring in `between`,
@@ -3123,7 +3316,7 @@ impl LoopBoundTracker {
         if var.is_empty() || !between.contains(var) || !between.contains('=') {
             return false;
         }
-        for stmt in between.split(|c: char| c == ';' || c == '\n' || c == '{' || c == '}') {
+        for stmt in between.split([';', '\n', '{', '}']) {
             let t = stmt.trim();
             if !t.contains(var) || !t.contains('=') {
                 continue;
@@ -3144,7 +3337,8 @@ impl LoopBoundTracker {
                     || (lhs.starts_with('(') && lhs.ends_with(')') && lhs.contains(','))
                     || (lhs.starts_with('[') && lhs.ends_with(']'));
                 if is_tuple_or_array_lhs {
-                    let inner = lhs.trim_matches(|c: char| c == '(' || c == ')' || c == '[' || c == ']');
+                    let inner =
+                        lhs.trim_matches(|c: char| c == '(' || c == ')' || c == '[' || c == ']');
                     let matched = inner.split(',').any(|part| {
                         let p = part
                             .trim()
@@ -3167,11 +3361,7 @@ impl LoopBoundTracker {
 
     /// Returns `true` if `var` is reassigned or shadowed (`xs = ys`, `let xs = ys`, `let mut xs = ys`,
     /// `const xs = ys`, `var xs = ys`) in `between` to an expression whose root identifier is NOT in `allowed_rhs`.
-    fn has_reassignment_or_shadow_for_var(
-        between: &str,
-        var: &str,
-        allowed_rhs: &[&str],
-    ) -> bool {
+    fn has_reassignment_or_shadow_for_var(between: &str, var: &str, allowed_rhs: &[&str]) -> bool {
         Self::has_reassignment_or_shadow_for_var_ex(between, var, allowed_rhs, false)
     }
 
@@ -3214,7 +3404,7 @@ impl LoopBoundTracker {
                 }
             }
             let before = &between[..abs];
-            let before_trim = before.trim_end_matches(|c: char| c == ' ' || c == '\t');
+            let before_trim = before.trim_end_matches([' ', '\t']);
             let is_decl_kw = before_trim.ends_with("let mut")
                 || before_trim.ends_with("let")
                 || before_trim.ends_with("const")
@@ -3241,15 +3431,14 @@ impl LoopBoundTracker {
                 false
             };
             // Python walrus operator `(xs := ys)` can appear after `(` or whitespace inside expressions
-            let after_raw = between[end..].trim_start_matches(|c: char| c == ' ' || c == '\t');
-            if after_raw.starts_with(":=") {
-                let rhs_raw = &after_raw[2..];
+            let after_raw = between[end..].trim_start_matches([' ', '\t']);
+            if let Some(rhs_raw) = after_raw.strip_prefix(":=") {
                 let rhs_stmt = rhs_raw
-                    .split(|c: char| c == ')' || c == ';' || c == '\n' || c == ':')
+                    .split([')', ';', '\n', ':'])
                     .next()
                     .unwrap_or("")
                     .trim();
-                if !allowed_rhs.iter().any(|&a| a == rhs_stmt) {
+                if !allowed_rhs.contains(&rhs_stmt) {
                     return true;
                 }
                 continue;
@@ -3261,7 +3450,10 @@ impl LoopBoundTracker {
             if after.starts_with(':') && !after.starts_with("::") {
                 if let Some(eq_idx) = after.find('=') {
                     let type_part = &after[1..eq_idx];
-                    if !type_part.contains(';') && !type_part.contains('\n') && !type_part.contains('{') {
+                    if !type_part.contains(';')
+                        && !type_part.contains('\n')
+                        && !type_part.contains('{')
+                    {
                         after = &after[eq_idx..];
                     } else {
                         continue;
@@ -3274,11 +3466,7 @@ impl LoopBoundTracker {
                 continue;
             }
             let rhs_raw = &after[1..];
-            let rhs_stmt = rhs_raw
-                .split(|c: char| c == ';' || c == '\n' || c == '}')
-                .next()
-                .unwrap_or("")
-                .trim();
+            let rhs_stmt = rhs_raw.split([';', '\n', '}']).next().unwrap_or("").trim();
             let rhs_clean = rhs_stmt
                 .trim_start_matches("&mut ")
                 .trim_start_matches('&')
@@ -3286,7 +3474,7 @@ impl LoopBoundTracker {
                 .trim_end_matches(".clone()")
                 .trim_end_matches(".to_vec()")
                 .trim();
-            if !allowed_rhs.iter().any(|&a| a == rhs_clean) {
+            if !allowed_rhs.contains(&rhs_clean) {
                 return true;
             }
         }
@@ -3295,11 +3483,20 @@ impl LoopBoundTracker {
 
     fn extract_simple_aliases(&mut self, source: &str) {
         const SKIP_RHS: &[&str] = &[
-            "true", "false", "null", "None", "undefined", "self", "this", "return", "mut",
+            "true",
+            "false",
+            "null",
+            "None",
+            "undefined",
+            "self",
+            "this",
+            "return",
+            "mut",
         ];
         let is_brace_lang = source.contains('{') || source.contains('}');
         let mut pairs: Vec<(String, String)> = Vec::new();
-        let mut lhs_counts: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+        let mut lhs_counts: std::collections::HashMap<String, usize> =
+            std::collections::HashMap::new();
 
         for cap in RE_SIMPLE_ALIAS.captures_iter(source) {
             if let (Some(lhs_m), Some(rhs_m)) = (cap.get(1), cap.get(2)) {
@@ -3406,13 +3603,23 @@ impl LoopBoundTracker {
         let guard_line_prefix = &source[g_line_start..s];
         let guard_is_field = guard_line_prefix.contains(&format!(".{}", guard_target));
 
-        if Self::has_reassignment_or_shadow_for_var_ex(between, guard_target, &[guard_target], guard_is_field) {
+        if Self::has_reassignment_or_shadow_for_var_ex(
+            between,
+            guard_target,
+            &[guard_target],
+            guard_is_field,
+        ) {
             return true;
         }
         if access_target != guard_target {
             let group = self.collect_alias_group(guard_target);
             let allowed: Vec<&str> = group.iter().map(|s| s.as_str()).collect();
-            if Self::has_reassignment_or_shadow_for_var_ex(between, access_target, &allowed, guard_is_field) {
+            if Self::has_reassignment_or_shadow_for_var_ex(
+                between,
+                access_target,
+                &allowed,
+                guard_is_field,
+            ) {
                 return true;
             }
         }
@@ -3445,8 +3652,8 @@ impl LoopBoundTracker {
                     continue;
                 }
             }
-            let before_trim = between[..abs].trim_end_matches(|c: char| c == ' ' || c == '\t');
-            let after_trim = between[end..].trim_start_matches(|c: char| c == ' ' || c == '\t');
+            let before_trim = between[..abs].trim_end_matches([' ', '\t']);
+            let after_trim = between[end..].trim_start_matches([' ', '\t']);
             let is_inc_dec = before_trim.ends_with("++")
                 || before_trim.ends_with("--")
                 || after_trim.starts_with("++")
@@ -3498,7 +3705,7 @@ impl LoopBoundTracker {
                 if let Some(cp) = close_pos {
                     let tail = between[end..cp].trim();
                     let last_stmt = tail
-                        .rsplit(|c: char| c == ';' || c == '\n')
+                        .rsplit([';', '\n'])
                         .find(|s| !s.trim().is_empty())
                         .unwrap_or("")
                         .trim();
@@ -3524,7 +3731,10 @@ impl LoopBoundTracker {
         access_offset: usize,
     ) -> bool {
         if index.is_empty()
-            || index.bytes().next().is_none_or(|b| b.is_ascii_digit() || b == b'-')
+            || index
+                .bytes()
+                .next()
+                .is_none_or(|b| b.is_ascii_digit() || b == b'-')
             || guard_start >= access_offset
             || access_offset > source.len()
         {
@@ -3612,7 +3822,13 @@ impl LoopBoundTracker {
                     && offset <= g.end
                     && self.matches_target_or_alias(&g.target, target)
                     && g.min_len >= *upper_k
-                    && !self.has_guard_invalidation(source, &g.target, target, g.start.min(*loop_start), offset)
+                    && !self.has_guard_invalidation(
+                        source,
+                        &g.target,
+                        target,
+                        g.start.min(*loop_start),
+                        offset,
+                    )
             }) {
                 return true;
             }
@@ -3630,7 +3846,13 @@ impl LoopBoundTracker {
                     && offset <= g.end
                     && self.matches_target_or_alias(&g.target, target)
                     && g.min_len > *mask_max
-                    && !self.has_guard_invalidation(source, &g.target, target, g.start.min(*bind_start), offset)
+                    && !self.has_guard_invalidation(
+                        source,
+                        &g.target,
+                        target,
+                        g.start.min(*bind_start),
+                        offset,
+                    )
             }) {
                 return true;
             }
@@ -3656,7 +3878,12 @@ impl LoopBoundTracker {
         false
     }
 
-    pub fn is_index_provably_within_bounds(&self, target: &str, index: &str, offset: usize) -> bool {
+    pub fn is_index_provably_within_bounds(
+        &self,
+        target: &str,
+        index: &str,
+        offset: usize,
+    ) -> bool {
         // 1. Try/except IndexError or try/catch guard
         if self
             .try_guards
@@ -3678,10 +3905,7 @@ impl LoopBoundTracker {
 
         // 3. Explicit dynamic index guards (`if i < target.len()`, `assert!(i < target.len())`, match guards)
         if self.index_guards.iter().any(|g| {
-            offset >= g.start
-                && offset <= g.end
-                && g.target == target
-                && g.index_var == index
+            offset >= g.start && offset <= g.end && g.target == target && g.index_var == index
         }) {
             return true;
         }
@@ -3764,7 +3988,8 @@ impl LoopBoundTracker {
                 && (i == 0
                     || !(bytes[i - 1].is_ascii_alphanumeric() || bytes[i - 1] == b'_')
                     || (bytes[i - 1] == b'b'
-                        && (i == 1 || !(bytes[i - 2].is_ascii_alphanumeric() || bytes[i - 2] == b'_'))));
+                        && (i == 1
+                            || !(bytes[i - 2].is_ascii_alphanumeric() || bytes[i - 2] == b'_'))));
             if is_raw_start {
                 let start = i;
                 let mut j = i + 1;
@@ -3777,11 +4002,12 @@ impl LoopBoundTracker {
                     let mut k = j + 1;
                     let mut closed_end: Option<usize> = None;
                     while k < len {
-                        if bytes[k] == b'"' && k + 1 + hashes <= len {
-                            if bytes[k + 1..k + 1 + hashes].iter().all(|&b| b == b'#') {
-                                closed_end = Some(k + 1 + hashes);
-                                break;
-                            }
+                        if bytes[k] == b'"'
+                            && k + 1 + hashes <= len
+                            && bytes[k + 1..k + 1 + hashes].iter().all(|&b| b == b'#')
+                        {
+                            closed_end = Some(k + 1 + hashes);
+                            break;
                         }
                         k += 1;
                     }
@@ -3838,7 +4064,11 @@ impl LoopBoundTracker {
             }
             // 7. Rust char literal (`'"'`) so it does not open a double-quoted string
             if is_rust && bytes[i] == b'\'' {
-                if i + 2 < len && bytes[i + 1] != b'\\' && bytes[i + 1] != b'\'' && bytes[i + 2] == b'\'' {
+                if i + 2 < len
+                    && bytes[i + 1] != b'\\'
+                    && bytes[i + 1] != b'\''
+                    && bytes[i + 2] == b'\''
+                {
                     i += 3;
                     continue;
                 }
@@ -3902,8 +4132,10 @@ impl LoopBoundTracker {
             || source.contains("except ")
             || source.contains("except:")
             || source.contains("import ")
-            || source.contains(":
-")
+            || source.contains(
+                ":
+",
+            )
             || source.contains(": ")
     }
 
@@ -3969,7 +4201,10 @@ impl LoopBoundTracker {
             }
 
             // Skip test-annotated items (attribute-only, immune to comment smuggling)
-            if before.lines().any(|l| l.trim_start().starts_with("#[test]")) {
+            if before
+                .lines()
+                .any(|l| l.trim_start().starts_with("#[test]"))
+            {
                 continue;
             }
 
@@ -4025,10 +4260,18 @@ impl LoopBoundTracker {
                 if let Some(rel) = local_ctx.rfind(pat.as_str()) {
                     let abs = local_start + rel;
                     let line_s = source[..abs].rfind('\n').map(|p| p + 1).unwrap_or(0);
-                    let line_e = source[abs..].find('\n').map(|p| abs + p).unwrap_or(source.len());
+                    let line_e = source[abs..]
+                        .find('\n')
+                        .map(|p| abs + p)
+                        .unwrap_or(source.len());
                     let guard_line = &source[line_s..line_e];
                     !Self::condition_has_unsound_or(guard_line)
-                        && !tracker.has_shrinking_mutation_with_aliases(source, target, abs, m.start())
+                        && !tracker.has_shrinking_mutation_with_aliases(
+                            source,
+                            target,
+                            abs,
+                            m.start(),
+                        )
                         && !Self::has_index_reassignment(source, index, abs, m.start())
                 } else {
                     false
@@ -4048,12 +4291,20 @@ impl LoopBoundTracker {
                 }
                 let pat1 = format!("{} < {}", index, la.alias);
                 let pat2 = format!("{} > {}", la.alias, index);
-                let found_pos = line.rfind(pat1.as_str()).or_else(|| line.rfind(pat2.as_str()));
+                let found_pos = line
+                    .rfind(pat1.as_str())
+                    .or_else(|| line.rfind(pat2.as_str()));
                 if let Some(rel) = found_pos {
                     let after_cmp = &line[rel..];
                     after_cmp.contains("&&")
                         && !Self::has_top_level_or(after_cmp)
-                        && !tracker.has_guard_invalidation(source, &la.target, target, la.start, m.start())
+                        && !tracker.has_guard_invalidation(
+                            source,
+                            &la.target,
+                            target,
+                            la.start,
+                            m.start(),
+                        )
                         && !Self::has_index_reassignment(source, index, last_nl + rel, m.start())
                 } else {
                     false
@@ -4073,7 +4324,9 @@ impl LoopBoundTracker {
         // Check unguarded JS/TS array destructuring (`const [a] = xs`)
         if !is_rust && has_idx {
             for cap in RE_JS_DESTRUCTURE.captures_iter(source) {
-                let (Some(m), Some(bindings_m), Some(target_m)) = (cap.get(0), cap.get(1), cap.get(2)) else {
+                let (Some(m), Some(bindings_m), Some(target_m)) =
+                    (cap.get(0), cap.get(1), cap.get(2))
+                else {
                     continue;
                 };
                 if tracker.is_inside_multiline_ignored(m.start()) {
@@ -4105,7 +4358,9 @@ impl LoopBoundTracker {
                             let inner_req = inner
                                 .split(',')
                                 .map(|p| p.trim())
-                                .filter(|p| !p.is_empty() && !p.starts_with("...") && !p.contains('='))
+                                .filter(|p| {
+                                    !p.is_empty() && !p.starts_with("...") && !p.contains('=')
+                                })
                                 .count();
                             if inner_req > 0 {
                                 nested_reqs.push((idx, inner_req));
@@ -4131,7 +4386,12 @@ impl LoopBoundTracker {
                 }
                 let target = target_m.as_str();
                 let max_idx = (req_count - 1).to_string();
-                if !tracker.is_index_provably_within_bounds_in_source(source, target, &max_idx, m.start()) {
+                if !tracker.is_index_provably_within_bounds_in_source(
+                    source,
+                    target,
+                    &max_idx,
+                    m.start(),
+                ) {
                     return Some(format!(
                         "Unguarded sequence destructuring without length guard at byte {}: `{}`",
                         m.start(),
@@ -4145,7 +4405,8 @@ impl LoopBoundTracker {
         // Check unguarded Python starred unpacking (`a, *rest = xs`)
         if !is_rust && has_py_star {
             for cap in RE_PY_STAR_DESTRUCTURE.captures_iter(source) {
-                let (Some(m), Some(lhs_m), Some(target_m)) = (cap.get(0), cap.get(1), cap.get(2)) else {
+                let (Some(m), Some(lhs_m), Some(target_m)) = (cap.get(0), cap.get(1), cap.get(2))
+                else {
                     continue;
                 };
                 if tracker.is_inside_multiline_ignored(m.start()) {
@@ -4175,7 +4436,12 @@ impl LoopBoundTracker {
                     .iter()
                     .any(|g| m.start() >= g.start && m.start() <= g.end);
                 if !in_try_unpack
-                    && !tracker.is_index_provably_within_bounds_in_source(source, target, &max_idx, m.start())
+                    && !tracker.is_index_provably_within_bounds_in_source(
+                        source,
+                        target,
+                        &max_idx,
+                        m.start(),
+                    )
                 {
                     return Some(format!(
                         "Unguarded Python starred unpacking without length guard at byte {}: `{}`",
@@ -4189,13 +4455,14 @@ impl LoopBoundTracker {
         // Check unguarded Python unstarred tuple/sequence unpacking (`a, b = xs`)
         if has_py_tuple {
             const PY_UNPACK_SKIP_KEYWORDS: &[&str] = &[
-                "for", "if", "elif", "while", "return", "import", "from", "def", "class",
-                "except", "with", "global", "nonlocal", "assert", "raise", "del", "yield",
-                "lambda", "and", "or", "not", "in", "is", "as", "pass", "break", "continue",
-                "True", "False", "None",
+                "for", "if", "elif", "while", "return", "import", "from", "def", "class", "except",
+                "with", "global", "nonlocal", "assert", "raise", "del", "yield", "lambda", "and",
+                "or", "not", "in", "is", "as", "pass", "break", "continue", "True", "False",
+                "None",
             ];
             for cap in RE_PY_TUPLE_DESTRUCTURE.captures_iter(source) {
-                let (Some(m), Some(lhs_m), Some(target_m)) = (cap.get(0), cap.get(1), cap.get(2)) else {
+                let (Some(m), Some(lhs_m), Some(target_m)) = (cap.get(0), cap.get(1), cap.get(2))
+                else {
                     continue;
                 };
                 if tracker.is_inside_multiline_ignored(lhs_m.start()) {
@@ -4248,7 +4515,12 @@ impl LoopBoundTracker {
                     .iter()
                     .any(|g| lhs_m.start() >= g.start && lhs_m.start() <= g.end);
                 if !in_try_unpack
-                    && !tracker.is_index_provably_within_bounds_in_source(source, target, &max_idx, lhs_m.start())
+                    && !tracker.is_index_provably_within_bounds_in_source(
+                        source,
+                        target,
+                        &max_idx,
+                        lhs_m.start(),
+                    )
                 {
                     return Some(format!(
                         "Unguarded Python tuple unpacking without length guard at byte {}: `{}`",
@@ -4278,7 +4550,12 @@ impl LoopBoundTracker {
                 }
                 let target = target_m.as_str();
                 let idx_str = cap.get(2).map(|k| k.as_str()).unwrap_or("0");
-                if !tracker.is_index_provably_within_bounds_in_source(source, target, idx_str, m.start()) {
+                if !tracker.is_index_provably_within_bounds_in_source(
+                    source,
+                    target,
+                    idx_str,
+                    m.start(),
+                ) {
                     return Some(format!(
                         "Unguarded Python list `.pop()` on possibly-empty sequence at byte {}: `{}`",
                         m.start(),
@@ -4291,7 +4568,8 @@ impl LoopBoundTracker {
         // Check unguarded JS/TS optional-chaining indexing `xs?.[0]` without length guard or `??` fallback
         if has_js_opt_chain {
             for cap in RE_JS_OPT_CHAIN_IDX.captures_iter(source) {
-                let (Some(m), Some(target_m), Some(idx_m)) = (cap.get(0), cap.get(1), cap.get(2)) else {
+                let (Some(m), Some(target_m), Some(idx_m)) = (cap.get(0), cap.get(1), cap.get(2))
+                else {
                     continue;
                 };
                 if tracker.is_inside_multiline_ignored(m.start()) {
@@ -4314,7 +4592,12 @@ impl LoopBoundTracker {
                 }
                 let target = target_m.as_str();
                 let idx_str = idx_m.as_str();
-                if !tracker.is_index_provably_within_bounds_in_source(source, target, idx_str, m.start()) {
+                if !tracker.is_index_provably_within_bounds_in_source(
+                    source,
+                    target,
+                    idx_str,
+                    m.start(),
+                ) {
                     return Some(format!(
                         "Unguarded optional-chaining index without length guard or `??` fallback at byte {}: `{}`",
                         m.start(),
@@ -4346,7 +4629,10 @@ impl LoopBoundTracker {
                     continue;
                 }
                 let before = &source[..m.start()];
-                if before.lines().any(|l| l.trim_start().starts_with("#[test]")) {
+                if before
+                    .lines()
+                    .any(|l| l.trim_start().starts_with("#[test]"))
+                {
                     continue;
                 }
                 let last_nl = before.rfind('\n').map(|p| p + 1).unwrap_or(0);
@@ -4389,7 +4675,12 @@ impl LoopBoundTracker {
                         && g.index_var == var
                         && g.min_offset >= k
                         && tracker.matches_target_or_alias(&g.target, target)
-                        && !tracker.has_shrinking_mutation_with_aliases(source, target, g.start, m.start())
+                        && !tracker.has_shrinking_mutation_with_aliases(
+                            source,
+                            target,
+                            g.start,
+                            m.start(),
+                        )
                 });
                 if proved_by_scoped_offset {
                     continue;
@@ -4411,13 +4702,25 @@ impl LoopBoundTracker {
                         format!("{}.len() > {} + {}", target, var, m_k),
                         format!("{}.length > {} + {}", target, var, m_k),
                     ];
-                    if let Some(rel) = pats.iter().filter_map(|p| local_ctx.rfind(p.as_str())).max() {
+                    if let Some(rel) = pats
+                        .iter()
+                        .filter_map(|p| local_ctx.rfind(p.as_str()))
+                        .max()
+                    {
                         let abs = local_start + rel;
                         let line_s = source[..abs].rfind('\n').map(|p| p + 1).unwrap_or(0);
-                        let line_e = source[abs..].find('\n').map(|p| abs + p).unwrap_or(source.len());
+                        let line_e = source[abs..]
+                            .find('\n')
+                            .map(|p| abs + p)
+                            .unwrap_or(source.len());
                         let guard_line = &source[line_s..line_e];
                         if !Self::condition_has_unsound_or(guard_line)
-                            && !tracker.has_shrinking_mutation_with_aliases(source, target, abs, m.start())
+                            && !tracker.has_shrinking_mutation_with_aliases(
+                                source,
+                                target,
+                                abs,
+                                m.start(),
+                            )
                         {
                             offset_guarded = true;
                             break;
@@ -4430,13 +4733,24 @@ impl LoopBoundTracker {
                         {
                             let p1 = format!("{} + {} < {}", var, m_k, la.alias);
                             let p2 = format!("{} > {} + {}", la.alias, var, m_k);
-                            if let Some(rel) = local_ctx.rfind(p1.as_str()).or_else(|| local_ctx.rfind(p2.as_str())) {
+                            if let Some(rel) = local_ctx
+                                .rfind(p1.as_str())
+                                .or_else(|| local_ctx.rfind(p2.as_str()))
+                            {
                                 let abs = local_start + rel;
                                 let line_s = source[..abs].rfind('\n').map(|p| p + 1).unwrap_or(0);
-                                let line_e = source[abs..].find('\n').map(|p| abs + p).unwrap_or(source.len());
+                                let line_e = source[abs..]
+                                    .find('\n')
+                                    .map(|p| abs + p)
+                                    .unwrap_or(source.len());
                                 let guard_line = &source[line_s..line_e];
                                 if !Self::condition_has_unsound_or(guard_line)
-                                    && !tracker.has_shrinking_mutation_with_aliases(source, target, abs, m.start())
+                                    && !tracker.has_shrinking_mutation_with_aliases(
+                                        source,
+                                        target,
+                                        abs,
+                                        m.start(),
+                                    )
                                 {
                                     offset_guarded = true;
                                     break;
@@ -4461,7 +4775,8 @@ impl LoopBoundTracker {
         // Check constant-upper-bound slice-range indexing: `&xs[..K]` / `&xs[A..K]` / `&xs[..=K]`
         if has_slice_range {
             for cap in RE_SLICE_RANGE.captures_iter(source) {
-                let (Some(m), Some(target_m), Some(upper_m)) = (cap.get(0), cap.get(1), cap.get(4)) else {
+                let (Some(m), Some(target_m), Some(upper_m)) = (cap.get(0), cap.get(1), cap.get(4))
+                else {
                     continue;
                 };
                 let inclusive = cap.get(3).is_some();
@@ -4482,7 +4797,10 @@ impl LoopBoundTracker {
                     continue;
                 }
                 let before = &source[..m.start()];
-                if before.lines().any(|l| l.trim_start().starts_with("#[test]")) {
+                if before
+                    .lines()
+                    .any(|l| l.trim_start().starts_with("#[test]"))
+                {
                     continue;
                 }
                 let last_nl = before.rfind('\n').map(|p| p + 1).unwrap_or(0);
@@ -4496,7 +4814,12 @@ impl LoopBoundTracker {
                     continue;
                 }
                 let max_idx = if inclusive { upper_k } else { upper_k - 1 };
-                if !tracker.is_index_provably_within_bounds_in_source(source, target, &max_idx.to_string(), m.start()) {
+                if !tracker.is_index_provably_within_bounds_in_source(
+                    source,
+                    target,
+                    &max_idx.to_string(),
+                    m.start(),
+                ) {
                     return Some(format!(
                         "Slice range access without length guard at byte {}: `{}`",
                         m.start(),
@@ -4509,7 +4832,8 @@ impl LoopBoundTracker {
         // Check unguarded Rust `xs.split_at(K)` / `xs.split_at_mut(K)` (panics if `K > xs.len()`)
         if has_split_at {
             for cap in RE_RUST_SPLIT_AT.captures_iter(source) {
-                let (Some(m), Some(target_m), Some(num_m)) = (cap.get(0), cap.get(1), cap.get(2)) else {
+                let (Some(m), Some(target_m), Some(num_m)) = (cap.get(0), cap.get(1), cap.get(2))
+                else {
                     continue;
                 };
                 let Ok(k) = num_m.as_str().parse::<usize>() else {
@@ -4530,7 +4854,12 @@ impl LoopBoundTracker {
                 }
                 let target = target_m.as_str();
                 let max_idx = (k - 1).to_string();
-                if !tracker.is_index_provably_within_bounds_in_source(source, target, &max_idx, m.start()) {
+                if !tracker.is_index_provably_within_bounds_in_source(
+                    source,
+                    target,
+                    &max_idx,
+                    m.start(),
+                ) {
                     return Some(format!(
                         "Unguarded `split_at({})` without length guard at byte {}: `{}`",
                         k,
@@ -4607,7 +4936,8 @@ mod tests {
         let truthy = "def first(xs):\n    if xs:\n        return xs[0]\n    return None\n";
         assert_eq!(LoopBoundTracker::check_array_bounds(truthy), None);
 
-        let early_return = "def first(xs):\n    if not xs:\n        return None\n    return xs[0]\n";
+        let early_return =
+            "def first(xs):\n    if not xs:\n        return None\n    return xs[0]\n";
         assert_eq!(LoopBoundTracker::check_array_bounds(early_return), None);
 
         let unguarded = "def first(xs):\n    return xs[0]\n";

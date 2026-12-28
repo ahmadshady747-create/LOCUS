@@ -287,7 +287,10 @@ pub enum ContractError {
     /// Contract is permanently sealed after commit; no further deltas allowed.
     ContractSealed(ContractId),
     /// Delta target ID mismatch.
-    InvalidDeltaTarget { expected: ContractId, found: ContractId },
+    InvalidDeltaTarget {
+        expected: ContractId,
+        found: ContractId,
+    },
     /// Referenced transaction not found in the frozen transaction registry.
     TransactionNotFound(String),
     /// Generated code violated mandatory invariant bitset rules.
@@ -303,16 +306,46 @@ pub enum ContractError {
 impl fmt::Display for ContractError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::ContractAlreadyLocked(id) => write!(f, "Contract {} is locked; ad-hoc mutations forbidden without ContractDelta", id),
-            Self::ContractNotFrozen(id) => write!(f, "Contract {} is not frozen; cannot apply delta in current state", id),
-            Self::ContractFrozen(id) => write!(f, "Contract {} is currently frozen waiting for Socratic resolution", id),
-            Self::ContractSealed(id) => write!(f, "Contract {} is permanently sealed; transaction committed", id),
-            Self::InvalidDeltaTarget { expected, found } => write!(f, "Delta target mismatch: expected {}, found {}", expected, found),
-            Self::TransactionNotFound(tx) => write!(f, "Transaction '{}' not found in frozen store", tx),
+            Self::ContractAlreadyLocked(id) => write!(
+                f,
+                "Contract {} is locked; ad-hoc mutations forbidden without ContractDelta",
+                id
+            ),
+            Self::ContractNotFrozen(id) => write!(
+                f,
+                "Contract {} is not frozen; cannot apply delta in current state",
+                id
+            ),
+            Self::ContractFrozen(id) => write!(
+                f,
+                "Contract {} is currently frozen waiting for Socratic resolution",
+                id
+            ),
+            Self::ContractSealed(id) => write!(
+                f,
+                "Contract {} is permanently sealed; transaction committed",
+                id
+            ),
+            Self::InvalidDeltaTarget { expected, found } => write!(
+                f,
+                "Delta target mismatch: expected {}, found {}",
+                expected, found
+            ),
+            Self::TransactionNotFound(tx) => {
+                write!(f, "Transaction '{}' not found in frozen store", tx)
+            }
             Self::InvariantViolation(reason) => write!(f, "Invariant violation: {}", reason),
-            Self::ComplexityBudgetExceeded { max, actual } => write!(f, "Cyclomatic complexity {} exceeded maximum budget {}", actual, max),
-            Self::UnauthorizedSubtreeMutation { path } => write!(f, "Mutation in '{}' forbidden by allowed subtrees", path),
-            Self::UnauthorizedSymbolGeneration { symbol } => write!(f, "Symbol '{}' is not authorized by contract", symbol),
+            Self::ComplexityBudgetExceeded { max, actual } => write!(
+                f,
+                "Cyclomatic complexity {} exceeded maximum budget {}",
+                actual, max
+            ),
+            Self::UnauthorizedSubtreeMutation { path } => {
+                write!(f, "Mutation in '{}' forbidden by allowed subtrees", path)
+            }
+            Self::UnauthorizedSymbolGeneration { symbol } => {
+                write!(f, "Symbol '{}' is not authorized by contract", symbol)
+            }
         }
     }
 }

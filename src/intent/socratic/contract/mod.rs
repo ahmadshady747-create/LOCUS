@@ -24,7 +24,9 @@ pub use types::{
 mod tests {
     use super::*;
     use crate::cst::polyglot::types::InvariantBitset;
-    use crate::intent::socratic::dialogue::types::{ArchitecturalPattern, IntentResolution, TasteScore};
+    use crate::intent::socratic::dialogue::types::{
+        ArchitecturalPattern, IntentResolution, TasteScore,
+    };
     use crate::intent::socratic::entropy_calculator::AmbiguityEntropyCalculator;
     use crate::intent::socratic::types::{EdgeCaseKind, EdgeCaseViolation};
     use std::time::Instant;
@@ -39,8 +41,14 @@ mod tests {
         let id2 = ContractId::from_intent("Create User repository with caching", &symbols2);
         let id3 = ContractId::from_intent("Create User repository with caching", &symbols_diff);
 
-        assert_eq!(id1, id2, "Identical intent and symbols must yield identical ContractId");
-        assert_ne!(id1, id3, "Different symbols must yield different ContractId");
+        assert_eq!(
+            id1, id2,
+            "Identical intent and symbols must yield identical ContractId"
+        );
+        assert_ne!(
+            id1, id3,
+            "Different symbols must yield different ContractId"
+        );
     }
 
     #[test]
@@ -62,11 +70,14 @@ mod tests {
         };
 
         let mut entropy_report = AmbiguityEntropyCalculator::evaluate(intent, None, None, None);
-        entropy_report.underspecified_edge_cases.push(EdgeCaseViolation {
-            kind: EdgeCaseKind::ConcurrencyGap,
-            description: "Potential race under high throughput concurrent token consumption".to_string(),
-            suggested_guard: "Atomic CAS state transitions".to_string(),
-        });
+        entropy_report
+            .underspecified_edge_cases
+            .push(EdgeCaseViolation {
+                kind: EdgeCaseKind::ConcurrencyGap,
+                description: "Potential race under high throughput concurrent token consumption"
+                    .to_string(),
+                suggested_guard: "Atomic CAS state transitions".to_string(),
+            });
 
         let contract = SpecLockdownEngine::lock_from_resolution(
             intent,
@@ -135,7 +146,10 @@ mod tests {
         // 3. Apply authorized contract delta
         let delta = ContractDelta::new(
             contract.id,
-            vec!["IdempotencyStore".to_string(), "verify_idempotency_key".to_string()],
+            vec![
+                "IdempotencyStore".to_string(),
+                "verify_idempotency_key".to_string(),
+            ],
             vec!["src/storage/idempotency.rs".to_string()],
             "Developer clarified: use dedicated Redis-backed IdempotencyStore".to_string(),
         );
@@ -146,8 +160,12 @@ mod tests {
 
         assert_eq!(updated_contract.version, 2);
         assert_eq!(updated_contract.lock_state, ContractLockState::DeltaApplied);
-        assert!(updated_contract.target_symbols.contains(&"IdempotencyStore".to_string()));
-        assert!(updated_contract.allowed_subtrees.contains(&"src/storage/idempotency.rs".to_string()));
+        assert!(updated_contract
+            .target_symbols
+            .contains(&"IdempotencyStore".to_string()));
+        assert!(updated_contract
+            .allowed_subtrees
+            .contains(&"src/storage/idempotency.rs".to_string()));
         assert_eq!(
             updated_contract.resolution_hints.last().unwrap(),
             "Developer clarified: use dedicated Redis-backed IdempotencyStore"
@@ -199,7 +217,10 @@ mod tests {
             5,
             &empty_violations,
         );
-        assert!(matches!(bad_path, Err(ContractError::UnauthorizedSubtreeMutation { .. })));
+        assert!(matches!(
+            bad_path,
+            Err(ContractError::UnauthorizedSubtreeMutation { .. })
+        ));
 
         // 3. Unauthorized symbol generation
         let bad_sym = SpecLockdownEngine::verify_compliance(
@@ -209,7 +230,10 @@ mod tests {
             5,
             &empty_violations,
         );
-        assert!(matches!(bad_sym, Err(ContractError::UnauthorizedSymbolGeneration { .. })));
+        assert!(matches!(
+            bad_sym,
+            Err(ContractError::UnauthorizedSymbolGeneration { .. })
+        ));
 
         // 4. Cyclomatic complexity exceeded
         let bad_complexity = SpecLockdownEngine::verify_compliance(
@@ -219,7 +243,13 @@ mod tests {
             18,
             &empty_violations,
         );
-        assert!(matches!(bad_complexity, Err(ContractError::ComplexityBudgetExceeded { max: 12, actual: 18 })));
+        assert!(matches!(
+            bad_complexity,
+            Err(ContractError::ComplexityBudgetExceeded {
+                max: 12,
+                actual: 18
+            })
+        ));
 
         // 5. Invariant violation detected
         let mut detected_violations = InvariantBitset::new();
@@ -231,7 +261,10 @@ mod tests {
             5,
             &detected_violations,
         );
-        assert!(matches!(bad_invariant, Err(ContractError::InvariantViolation(..))));
+        assert!(matches!(
+            bad_invariant,
+            Err(ContractError::InvariantViolation(..))
+        ));
     }
 
     #[test]
@@ -291,14 +324,21 @@ mod tests {
                 "Latency iteration".to_string(),
             );
 
-            let _ = engine.apply_contract_delta(&mut c, &delta).expect("Delta succeeds");
-            let _ = engine.resume_transaction(&frozen, &mut c).expect("Resume succeeds");
+            let _ = engine
+                .apply_contract_delta(&mut c, &delta)
+                .expect("Delta succeeds");
+            let _ = engine
+                .resume_transaction(&frozen, &mut c)
+                .expect("Resume succeeds");
         }
 
         let total_ms = start.elapsed().as_secs_f64() * 1000.0;
         let avg_cycle_latency_ms = total_ms / (iterations as f64);
 
-        println!("⚡ Average Freeze + Delta + Resume Full Cycle Latency: {:.4}ms", avg_cycle_latency_ms);
+        println!(
+            "⚡ Average Freeze + Delta + Resume Full Cycle Latency: {:.4}ms",
+            avg_cycle_latency_ms
+        );
 
         let budget = if cfg!(debug_assertions) { 0.50 } else { 0.05 };
         assert!(

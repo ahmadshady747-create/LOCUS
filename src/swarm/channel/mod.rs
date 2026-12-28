@@ -12,8 +12,8 @@ pub mod types;
 pub use consensus_aggregator::{SwarmConsensusAggregator, TaskCompletionRecord};
 pub use ring_channel::{SwarmRingChannel, DEFAULT_RING_CAPACITY};
 pub use types::{
-    ChannelError, ChannelStats, ConsensusStatus, MessageId, SwarmConsensusReceipt,
-    SwarmMessage, SwarmMessageType,
+    ChannelError, ChannelStats, ConsensusStatus, MessageId, SwarmConsensusReceipt, SwarmMessage,
+    SwarmMessageType,
 };
 
 // ---------------------------------------------------------------------------
@@ -124,7 +124,9 @@ mod tests {
                 lvl_idx
             );
 
-            let next_lvl = aggregator.advance_level().expect("Level advancement succeeds");
+            let next_lvl = aggregator
+                .advance_level()
+                .expect("Level advancement succeeds");
             assert_eq!(next_lvl, lvl_idx + 1);
         }
 
@@ -204,7 +206,10 @@ mod tests {
         let total_ms = start.elapsed().as_secs_f64() * 1000.0;
         let avg_latency_ms = total_ms / (iterations as f64);
 
-        println!("⚡ Average Swarm Consensus Aggregation Latency: {:.4}ms", avg_latency_ms);
+        println!(
+            "⚡ Average Swarm Consensus Aggregation Latency: {:.4}ms",
+            avg_latency_ms
+        );
 
         let budget = if cfg!(debug_assertions) { 0.50 } else { 0.05 };
         assert!(
